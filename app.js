@@ -150,7 +150,7 @@ if(choices.some(a=>a.id===prev))sel.value=prev;
 $('#open-results').disabled=sel.disabled;
 renderCopyOptions();
 if ($('#assessment-manager').open) renderAssessmentManager();
-const a=choices.find(a=>a.id===sel.value);for(const id of ['delete-assignment','preview-assignment','download-summary','download-details'])$('#'+id).disabled=!a;$('#update-presenters').disabled=!a||a.status==='draft';$('#edit-assessment').disabled=!a||(a.status!=='draft'&&a.questionsLocked!==false);const view=a?resultsAssessment(a):null;const current=a?submissions.filter(s=>s.assignmentId===a.id&&view.targets.includes(s.target)):[],expected=view?expectedReviews(view):0;const average=a?current.map(s=>percentScore(a,s)).filter(v=>v!==null):[];$('#stats').innerHTML=`<div class="stat-card">評量活動<div class="stat-value">${visible.length}</div></div><div class="stat-card">已收到評分<div class="stat-value">${current.length} / ${expected}</div></div><div class="stat-card">平均（百分制）<div class="stat-value">${average.length?(average.reduce((x,y)=>x+y,0)/average.length).toFixed(2):'—'}</div></div>`;
+const a=choices.find(a=>a.id===sel.value);for(const id of ['preview-assignment','download-summary','download-details'])$('#'+id).disabled=!a;$('#update-presenters').disabled=!a||a.status==='draft';const view=a?resultsAssessment(a):null;const current=a?submissions.filter(s=>s.assignmentId===a.id&&view.targets.includes(s.target)):[],expected=view?expectedReviews(view):0;const average=a?current.map(s=>percentScore(a,s)).filter(v=>v!==null):[];$('#stats').innerHTML=`<div class="stat-card">評量活動<div class="stat-value">${visible.length}</div></div><div class="stat-card">已收到評分<div class="stat-value">${current.length} / ${expected}</div></div><div class="stat-card">平均（百分制）<div class="stat-value">${average.length?(average.reduce((x,y)=>x+y,0)/average.length).toFixed(2):'—'}</div></div>`;
 $('#assignment-detail').innerHTML=a?`<div class="assignment-summary"><div><strong>${esc(a.title)}</strong><small>${esc(a.className)} · ${(a.currentTargets||a.targets).length} 位／組本週報告者（歷史共 ${a.targets.length} 位／組）</small></div><span class="target-tag">${a.status==='draft'?'草稿（學生不可見）':'已發布'}</span></div><p>${esc(a.instructions||'')}</p><p class="muted">${a.allowRevision?'交卷後可修改重交':'交卷一次後不可修改'} · ${a.anonymous===false?'具名作答':'匿名呈現評分者'}</p><div class="progress-track"><i style="width:${expected?Math.min(100,current.length/expected*100):0}%"></i></div><p>完成 ${current.length} / ${expected} 份評分</p>`:'<p class="empty">請建立或選擇評量。</p>';
 const old=$('#result-question').value;$('#result-question').innerHTML='<option value="-1">所有評分項目</option>'+(a?questionsFor(a).map((q,i)=>`<option value="${i}">${esc(q.title)}</option>`).join(''):'');if([...$('#result-question').options].some(o=>o.value===old))$('#result-question').value=old;
 $('#chart').innerHTML='';
@@ -381,9 +381,10 @@ function selectedAssessment(){
   return assignmentRows.find(a=>!a.deleted&&a.courseId===courseId&&a.id===$('#assignment-select').value);
 }
 
+let deletingAssessment=false;
 function managedAssessments() {
   const courseId=$('#manage-course').value;
-  return assignmentRows.filter(a=>a.courseId===courseId && !a.deleted && a.status!=='draft');
+  return assignmentRows.filter(a=>a.courseId===courseId && !a.deleted);
 }
 
 function renderAssessmentManager(preferredId) {
@@ -392,12 +393,14 @@ function renderAssessmentManager(preferredId) {
   const liveCourses=courses.filter(c=>!c.archived);
   selectOptions(courseSelect,liveCourses,c=>c.name);
   const assessments=managedAssessments();
-  selectOptions(assessmentSelect,assessments,a=>a.title,assessments.length?'':'尚無已發布評量');
+  selectOptions(assessmentSelect,assessments,a=>a.title+(a.status==='draft'?'（草稿）':''),assessments.length?'':'尚無評量');
   if (assessments.some(a=>a.id===preferredId)) assessmentSelect.value=preferredId;
   assessmentSelect.disabled=!assessments.length;
   const selected=assessments.find(a=>a.id===assessmentSelect.value);
-  $('#manage-edit').disabled=selected?.questionsLocked!==false;
-  $('#manage-assessment-status').textContent=selected && selected.questionsLocked!==false?'此評量的題目已鎖定。':'';
+  const locked=selected && selected.status!=='draft' && selected.questionsLocked!==false;
+  $('#manage-edit').disabled=!selected||!!locked;
+  $('#delete-assignment').disabled=!selected||deletingAssessment;
+  $('#manage-assessment-status').textContent=locked?'此評量的題目已鎖定。':'';
 }
 
 $('#open-assessment-manager').onclick=()=>{
@@ -414,7 +417,7 @@ $('#manage-course').onchange=()=>renderAssessmentManager();
 $('#manage-assessment').onchange=()=>renderAssessmentManager();
 $('#manage-edit').onclick=()=>{
   const selected=managedAssessments().find(a=>a.id===$('#manage-assessment').value);
-  if (selected?.questionsLocked!==false) return;
+  if (!selected || (selected.status!=='draft' && selected.questionsLocked!==false)) return;
   $('#assessment-manager').close();
   openAssessment(selected,true);
 };
@@ -440,7 +443,29 @@ $('#preview-assignment').onclick=()=>{const a=selectedAssessment();if(a)openStud
 
 function renderTrash(){const selected=$('#teacher-course').value;const deleted=assignmentRows.filter(a=>a.deleted&&(!selected||a.courseId===selected));selectOptions($('#trash-select'),deleted,a=>a.title,'選擇要還原的評量');$('#trash-count').textContent=`垃圾桶：${deleted.length} 個評量`;$('#restore-assignment').disabled=!$('#trash-select').value;}
 $('#trash-select').onchange=()=>{$('#restore-assignment').disabled=!$('#trash-select').value;};
-$('#delete-assignment').onclick=async()=>{const a=selectedAssessment();if(!a||a.deleted)return;if(!confirm('將「'+a.title+'」移到垃圾桶？學生將看不到此評量，已收到的成績會保留，可以還原。'))return;try{await updateDoc(doc(db,'assignments',a.id),{deleted:true,active:false,wasActive:a.active,deletedAt:serverTimestamp()});toast('已移到垃圾桶，可隨時還原。');}catch(e){toast('刪除失敗：'+e.message);}};
+$('#delete-assignment').onclick=async()=>{
+  const assessment=managedAssessments().find(a=>a.id===$('#manage-assessment').value);
+  if(!assessment || deletingAssessment) return;
+  if(!confirm('將「'+assessment.title+'」移到垃圾桶？學生將看不到此評量，已收到的成績會保留，可以還原。')) return;
+  deletingAssessment=true;
+  $('#delete-assignment').disabled=true;
+  try {
+    const ref=doc(db,'assignments',assessment.id);
+    await runTransaction(db,async tx=>{
+      const snapshot=await tx.get(ref);
+      const current=snapshot.data();
+      if(!current||current.deleted) throw Error('此評量已移到垃圾桶或不存在。');
+      tx.update(ref,{deleted:true,active:false,wasActive:current.active,deletedAt:serverTimestamp()});
+    });
+    $('#assessment-manager').close();
+    toast('已移到垃圾桶，可隨時還原。');
+  } catch(e) {
+    $('#manage-assessment-status').textContent='刪除失敗：'+e.message;
+  } finally {
+    deletingAssessment=false;
+    $('#delete-assignment').disabled=!managedAssessments().some(a=>a.id===$('#manage-assessment').value);
+  }
+};
 $('#restore-assignment').onclick=async()=>{const a=assignmentRows.find(a=>a.id===$('#trash-select').value);if(!a?.deleted)return;try{await updateDoc(doc(db,'assignments',a.id),{deleted:false,active:a.status!=='draft'&&!!a.wasActive});toast('評量已還原，原成績保留。');}catch(e){toast('還原失敗：'+e.message);}};
 
 function renderPresenters(selected=[]){const c=courses.find(c=>c.id===$('#a-course').value),type=$('#a-presenter-type').value,options=type==='groups'?[...new Set(Object.values(c?.groupByUid||{}).filter(Boolean))].map(g=>({id:g,label:'第'+g+'組'})):(c?.memberUids||[]).map(uid=>({id:uid,label:students.find(s=>s.id===uid)?.name+'（'+(students.find(s=>s.id===uid)?.studentId||'')+'）'}));$('#presenter-options').innerHTML=type==='all'?'<p>全班輪流報告，沿用全員／跨組互評。</p>':options.map(o=>`<label class="presenter-option"><input type="checkbox" value="${esc(o.id)}" ${selected.includes(o.id)?'checked':''}>${esc(o.label)}</label>`).join('');}
@@ -479,5 +504,4 @@ $('#archive-course').onclick=async()=>{const c=courses.find(x=>x.id===$('#roster
 $('#restore-course').onclick=async()=>{const id=$('#archived-course').value;if(!id)return;const b=$('#restore-course');b.disabled=true;try{await runTransaction(db,async tx=>{const ref=doc(db,'courses',id),snap=await tx.get(ref);if(!snap.exists()||!snap.data().archived||!Array.isArray(snap.data().archivedMembers))throw Error('找不到可還原的課程名冊。');tx.update(ref,{archived:false,memberUids:snap.data().archivedMembers,archivedMembers:[]});});toast('課程已還原。');}catch(e){toast('還原失敗：'+e.message);}finally{b.disabled=!$('#archived-course').value;}};
 
 
-$('#edit-assessment').onclick=()=>{const a=selectedAssessment();if(a&&(a.status==='draft'||a.questionsLocked===false))openAssessment(a,true);};
 
