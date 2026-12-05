@@ -199,13 +199,8 @@ function renderReviewProgress(assessment,rows) {
     content.innerHTML=`<p class="muted">${message}</p>`;
     return;
   }
-  const groups={
-    none:rows.filter(row=>row.received===0),
-    partial:rows.filter(row=>row.received>0&&row.missing.length),
-    complete:rows.filter(row=>!row.missing.length)
-  };
-  summary.textContent=`${assessment.active===false?'評分已暫停 · ':''}未開始 ${groups.none.length} 人 · 已評部分 ${groups.partial.length} 人 · 已評完 ${groups.complete.length} 人`;
-  const shown=[...groups.none,...groups.partial];
+  const shown=rows.filter(row=>row.missing.length>0);
+  summary.textContent=`${assessment.active===false?'評分已暫停 · ':''}未評完 ${shown.length} 人 · 已評完 ${rows.length-shown.length} 人`;
   if(!shown.length) {
     content.innerHTML='<p class="muted">所有應評分的學生均已完成。</p>';
     return;
