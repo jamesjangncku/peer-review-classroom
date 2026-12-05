@@ -338,7 +338,7 @@ function openAssessment(source, editing=false) {
     $('#a-presenter-type').value=source.presentationType||'all';
     renderPresenters(source.presenterIds||[]);
   } else {
-    questionEditor.write(questionsFor({rubric:['內容完整度','表達清晰度','問題回應']}).map(q=>({...q,max:10})));
+    questionEditor.write(questionsFor({rubric:['內容完整度','表達清晰度','問題回應']}).map(q=>({...q,max:10,commentEnabled:true})));
     renderPresenters();
   }
   if (!$('#assignment-dialog').open) $('#assignment-dialog').showModal();
