@@ -30,6 +30,7 @@ const pendingReviews = new Set();
 let rosterStatus = 'loading';
 let editingAssessment = null;
 let savingAssessment = false;
+let pendingAssessmentSelection = null;
 
 function assessmentRosterMessage() {
   if (editingAssessment && editingAssessment.status!=='draft') return '';
@@ -98,9 +99,7 @@ $('#assignment-form').addEventListener('submit', async e => {
           tx.set(ref,{...a,status:'published',active:true,publishedAt:stamp,createdAt:stamp,createdBy:evaluator});
         }
       });
-      $('#teacher-course').value=a.courseId;
-      renderTeacher();
-      $('#assignment-select').value=ref.id;
+      pendingAssessmentSelection={courseId:a.courseId, id:ref.id};
       renderTeacher();
       $('#assignment-dialog').close();
       toast('已發布。');
@@ -119,7 +118,7 @@ function setError(s){$('#login-error').textContent=s}
 function authError(code){return ({'auth/invalid-credential':'帳號或密碼錯誤。','auth/invalid-email':'電子郵件格式不正確。','auth/too-many-requests':'登入嘗試過多，請稍後再試。'})[code]||'登入失敗，請檢查帳號密碼與 Firebase Authentication 設定。'}
 async function onUser(u){cleanup();user=u;if(!u){profile=null;show('login-view');return}try{const s=await getDoc(doc(db,'users',u.uid));if(!s.exists())throw Error('此帳號尚未完成課堂身分設定，請聯絡教師。');profile=s.data();enterApp();}catch(e){await signOut(auth);show('login-view');setError(e.message)}}
 function enterApp(){show(profile.role==='teacher'?'teacher-view':'student-view');$('#student-name').textContent=profile.name||'學生';$('#connection').classList.add('online');$('#connection').innerHTML='<i></i>'+(demo?'預覽模式':'已連線');$('#preview-switch').classList.toggle('hidden',!demo);$('#preview-switch').textContent=profile.role==='teacher'?'切換學生預覽':'切換教師預覽';listenData()}
-function cleanup(){document.querySelectorAll('dialog[open]').forEach(d=>d.close());managementStops.splice(0).forEach(f=>f());courseStops.splice(0).forEach(f=>f());courses=[];students=[];rosterStatus='loading';reviewDrafts.clear();pendingReviews.clear();selectedTargetsByAssignment.clear();assignmentRows=[];submissions=[];stopAssignments?.();stopSubs?.();stopProfile?.();stopAssignments=stopSubs=stopProfile=null}
+function cleanup(){document.querySelectorAll('dialog[open]').forEach(d=>d.close());managementStops.splice(0).forEach(f=>f());courseStops.splice(0).forEach(f=>f());courses=[];students=[];rosterStatus='loading';pendingAssessmentSelection=null;reviewDrafts.clear();pendingReviews.clear();selectedTargetsByAssignment.clear();assignmentRows=[];submissions=[];stopAssignments?.();stopSubs?.();stopProfile?.();stopAssignments=stopSubs=stopProfile=null}
 function listenData(){
  if(demo){assignmentRows=loadDemo().assignments;submissions=loadDemo().submissions;renderTeacher();renderStudent();return;}
  const teacher=profile.role==='teacher';
@@ -144,7 +143,27 @@ function ensureDemo(){if(localStorage.getItem('peer-review-demo'))return;localSt
 function loadDemo(){try{return JSON.parse(localStorage.getItem('peer-review-demo'))||{assignments:[],submissions:[]}}catch{return {assignments:[],submissions:[]}}}
 function saveDemo(){localStorage.setItem('peer-review-demo',JSON.stringify({assignments:assignmentRows,submissions}))}
 function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function renderTeacher(){const selected=$('#teacher-course').value,visible=assignmentRows.filter(a=>!a.deleted&&courses.some(c=>c.id===a.courseId&&!c.archived)&&(!selected||a.courseId===selected));renderTrash();const choices=selected?visible:[];const sel=$('#assignment-select'),prev=sel.value;sel.innerHTML=choices.map(a=>`<option value="${esc(a.id)}">${esc(a.title)}${a.status==='draft'?'（草稿）':''}</option>`).join('')||(selected?'<option value="">尚無評量</option>':'<option value="">請先選擇課程</option>');
+function coursesWithAssessments() {
+  const courseIds=new Set(assignmentRows.filter(a=>!a.deleted).map(a=>a.courseId));
+  return courses.filter(c=>!c.archived && courseIds.has(c.id));
+}
+function renderTeacher(){
+const courseSelect=$('#teacher-course');
+const availableCourses=coursesWithAssessments();
+const courseIds=new Set(availableCourses.map(c=>c.id));
+selectOptions(courseSelect,availableCourses,c=>c.name,'全部課程');
+const pending=pendingAssessmentSelection;
+const applyPending=pending && courseIds.has(pending.courseId)
+  && assignmentRows.some(a=>a.id===pending.id && !a.deleted);
+if(applyPending) {
+  courseSelect.value=pending.courseId;
+  pendingAssessmentSelection=null;
+}
+const selected=courseSelect.value;
+const visible=assignmentRows.filter(a=>!a.deleted&&courseIds.has(a.courseId)&&(!selected||a.courseId===selected));
+renderTrash();
+const choices=selected?visible:[];
+const sel=$('#assignment-select'),prev=applyPending?pending.id:sel.value;sel.innerHTML=choices.map(a=>`<option value="${esc(a.id)}">${esc(a.title)}${a.status==='draft'?'（草稿）':''}</option>`).join('')||(selected?'<option value="">尚無評量</option>':'<option value="">請先選擇課程</option>');
 sel.disabled=!choices.length;
 if(choices.some(a=>a.id===prev))sel.value=prev;
 $('#open-results').disabled=sel.disabled;
@@ -294,7 +313,7 @@ async function submitReview(button) {
 function toast(s){const el=$('#toast');el.textContent=s;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),3000)}
 if(!hasFirebase)show('login-view');
 function selectOptions(el,rows,label,blank){const old=el.value;el.innerHTML=(blank?'<option value="">'+esc(blank)+'</option>':'')+rows.map(r=>`<option value="${esc(r.id)}">${esc(label(r))}</option>`).join('');if(rows.some(r=>r.id===old))el.value=old;}
-function renderCourses(){if(profile.role==='teacher'){const live=courses.filter(c=>!c.archived),archived=courses.filter(c=>c.archived);selectOptions($('#teacher-course'),live,c=>c.name,'全部課程');selectOptions($('#roster-course'),live,c=>c.name);selectOptions($('#a-course'),live,c=>c.name);selectOptions($('#archived-course'),archived,c=>c.name,'選擇已移除課程');syncAssessmentSave();$('#restore-course').disabled=!$('#archived-course').value;renderRoster();renderTeacher();}else{selectOptions($('#student-course'),courses,c=>c.name,'全部課程');}}
+function renderCourses(){if(profile.role==='teacher'){const live=courses.filter(c=>!c.archived),archived=courses.filter(c=>c.archived);selectOptions($('#roster-course'),live,c=>c.name);selectOptions($('#a-course'),live,c=>c.name);selectOptions($('#archived-course'),archived,c=>c.name,'選擇已移除課程');syncAssessmentSave();$('#restore-course').disabled=!$('#archived-course').value;renderRoster();renderTeacher();}else{selectOptions($('#student-course'),courses,c=>c.name,'全部課程');}}
 function renderRoster(){const c=courses.find(c=>c.id===$('#roster-course').value);$('#course-name').value=c?.name||'';rosterGrid.write(c?c.memberUids.map(uid=>students.find(s=>s.id===uid)).filter(Boolean).map(s=>({...s,group:c.groupByUid?.[s.id]||''})):[]);$('#roster-count').textContent=c?`已加入 ${c.memberUids.length} 人`:'先建立課程';$('#roster-table').innerHTML=c?students.filter(s=>c.memberUids.includes(s.id)).map(s=>`<tr><td>${esc(s.studentId)}</td><td>${esc(s.name)}</td></tr>`).join(''):'';}
 const assessmentInstructions = $('#a-instructions');
 function resizeAssessmentInstructions() {
@@ -368,7 +387,7 @@ $('#apply-assessment-copy').onclick=()=>{
   $('#assessment-save-error').textContent='';
   $('#a-title').focus();
 };
-$('#teacher-course').onchange=renderTeacher;
+$('#teacher-course').onchange=()=>{pendingAssessmentSelection=null;renderTeacher();};
 $('#student-course').onchange=renderStudent;
 $('#roster-course').onchange=renderRoster;
 $('#new-course-form').onsubmit=async e=>{e.preventDefault();const name=$('#new-course-name').value.trim();if(!name)return;const b=e.submitter;b.disabled=true;try{await addDoc(collection(db,'courses'),{name,memberUids:[],createdBy:user.uid,createdAt:serverTimestamp()});e.target.reset();toast('課程已建立，請選擇課程並加入學號。');}catch(e){toast(e.message);}finally{b.disabled=false;}};
@@ -390,8 +409,9 @@ function managedAssessments() {
 function renderAssessmentManager(preferredId) {
   const courseSelect=$('#manage-course');
   const assessmentSelect=$('#manage-assessment');
-  const liveCourses=courses.filter(c=>!c.archived);
-  selectOptions(courseSelect,liveCourses,c=>c.name);
+  const availableCourses=coursesWithAssessments();
+  selectOptions(courseSelect,availableCourses,c=>c.name,availableCourses.length?'':'尚無課程有評量');
+  courseSelect.disabled=!availableCourses.length;
   const assessments=managedAssessments();
   selectOptions(assessmentSelect,assessments,a=>a.title+(a.status==='draft'?'（草稿）':''),assessments.length?'':'尚無評量');
   if (assessments.some(a=>a.id===preferredId)) assessmentSelect.value=preferredId;
@@ -441,7 +461,7 @@ studentPreviewDialog.addEventListener('click',event=>{
 studentPreviewDialog.addEventListener('close',()=>{previewPointerStartedOutside=false;});
 $('#preview-assignment').onclick=()=>{const a=selectedAssessment();if(a)openStudentPreview(a);};
 
-function renderTrash(){const selected=$('#teacher-course').value;const deleted=assignmentRows.filter(a=>a.deleted&&(!selected||a.courseId===selected));selectOptions($('#trash-select'),deleted,a=>a.title,'選擇要還原的評量');$('#trash-count').textContent=`垃圾桶：${deleted.length} 個評量`;$('#restore-assignment').disabled=!$('#trash-select').value;}
+function renderTrash(){const deleted=assignmentRows.filter(a=>a.deleted);selectOptions($('#trash-select'),deleted,a=>[courses.find(c=>c.id===a.courseId)?.name||a.className,a.title].filter(Boolean).join(' · '),'選擇要還原的評量');$('#trash-count').textContent=`垃圾桶：${deleted.length} 個評量`;$('#restore-assignment').disabled=!$('#trash-select').value;}
 $('#trash-select').onchange=()=>{$('#restore-assignment').disabled=!$('#trash-select').value;};
 $('#delete-assignment').onclick=async()=>{
   const assessment=managedAssessments().find(a=>a.id===$('#manage-assessment').value);
