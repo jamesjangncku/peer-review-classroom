@@ -4,7 +4,7 @@ import { rosterIds, assessmentDraft, reviewTargets, expectedReviews, weeklyPrese
 import { loginEmail } from './login-identity.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, updatePassword } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { getFirestore, collection, doc, getDoc, addDoc, setDoc, onSnapshot, query, where, serverTimestamp, updateDoc, runTransaction } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { getFirestore, collection, doc, getDoc, getDocFromServer, addDoc, setDoc, onSnapshot, query, where, serverTimestamp, updateDoc, runTransaction } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const $ = (s) => document.querySelector(s);
 const views = ['login-view','student-view','teacher-view','password-view'];
@@ -131,7 +131,39 @@ function showResultDetails(target){const a=selectedAssessment(),rows=submissions
 function renderStudent(){const mine=assignmentRows.filter(a=>!$('#student-course').value||a.courseId===$('#student-course').value).map(a=>({a,targets:reviewTargets(a,user.uid,profile.name)})).filter(x=>x.targets.length);$('#student-content').innerHTML=mine.length?mine.map(({a,targets})=>{const doneByTarget=new Map(targets.map(t=>[t,submissions.find(s=>s.assignmentId===a.id&&s.target===t)])),saved=selectedTargetsByAssignment.get(a.id),selected=targets.includes(saved)?saved:(targets.find(t=>!doneByTarget.get(t))||targets[0]);selectedTargetsByAssignment.set(a.id,selected);return `<section class="student-assignment"><div class="card student-target-picker"><div><div class="card-kicker">${esc(a.className)} · ${esc(a.title)}</div><label>選擇報告者<select class="target-picker" data-assignment="${esc(a.id)}">${targets.map((t,i)=>`<option value="${esc(t)}" ${t===selected?'selected':''}>${esc(t)}（${doneByTarget.get(t)?'已完成':'待評分'}）</option>`).join('')}</select></label><small class="target-count">共 ${targets.length} 位報告者，一次顯示一位</small></div></div><div class="target-reviews">${targets.map(t=>`<div class="target-review ${t===selected?'':'hidden'}" data-assignment="${esc(a.id)}" data-target="${esc(t)}">${reviewCard(a,t,doneByTarget.get(t))}</div>`).join('')}</div></section>`}).join(''):'<div class="card empty">目前沒有待完成的互評任務。</div>';$('#student-content').querySelectorAll('.target-picker').forEach(select=>select.onchange=()=>{const aid=select.dataset.assignment;selectedTargetsByAssignment.set(aid,select.value);$('#student-content').querySelectorAll('.target-review').forEach(card=>{if(card.dataset.assignment===aid)card.classList.toggle('hidden',card.dataset.target!==select.value);});});wireRatings($('#student-content'));$('#student-content').querySelectorAll('.submit-review').forEach(b=>b.onclick=()=>submitReview(b))}
 function reviewCard(a,target,done){const editable=!done||a.allowRevision;return `<article class="card student-card"><div class="target-top"><div><div class="card-kicker">${esc(a.className)} · ${esc(a.title)}</div><h2>${esc(target)}</h2></div><span class="target-tag">${done?'已完成':'待評分'}</span></div><p>${esc(a.instructions||'')}</p>${!editable?'<p>你已完成這份互評，謝謝你的回饋。</p>':questionsFor(a).map((q,i)=>`<div class="rating-row"><label>${esc(q.title)}<small>${esc(q.lowLabel)} ${esc(q.midLabel)} ${esc(q.highLabel)}</small></label>${q.scoreEnabled?(q.max-q.min<=10?`<div class="stars" data-index="${i}" ${done?`data-value="${done.scores[i]}"`:''}>${Array.from({length:q.max-q.min+1},(_,n)=>n+q.min).map(n=>`<button type="button" data-score="${n}" class="${done?.scores[i]===n?'selected':''}">${n}</button>`).join('')}</div>`:`<label>分數（${q.min}～${q.max}）<input class="score-input" data-index="${i}" type="number" min="${q.min}" max="${q.max}" step="1" value="${done?.scores[i]??''}" placeholder="請填分數"></label>`):''}${q.commentEnabled?`<label>本題評語（選填）<textarea class="question-comment" data-index="${i}" maxlength="600">${esc(done?.questionComments?.[i]||'')}</textarea></label>`:''}</div>`).join('')+`<label>整體回饋${a.schemaVersion===2?'（選填）':'（至少8字）'}<textarea class="overall-feedback" maxlength="600">${esc(done?.feedback||'')}</textarea></label><div class="submit-row"><small>${a.allowRevision?'送出後仍可修改':'送出後不可修改'}</small><button class="primary submit-review" data-a="${esc(a.id)}" data-target="${esc(target)}">${done?'更新評分':'送出評分 →'}</button></div>`}</article>`;}
 function wireRatings(root){root.querySelectorAll('.stars button').forEach(b=>b.onclick=()=>{const row=b.closest('.stars');row.dataset.value=b.dataset.score;row.querySelectorAll('button').forEach(x=>x.classList.toggle('selected',x===b));});}
-async function submitReview(button){const a=assignmentRows.find(a=>a.id===button.dataset.a),card=button.closest('.student-card'),qs=questionsFor(a),scores=qs.map((q,i)=>{if(!q.scoreEnabled)return null;const el=card.querySelector(`.stars[data-index="${i}"]`),input=card.querySelector(`.score-input[data-index="${i}"]`),value=el?el.dataset.value:input?.value;return value===undefined||value===''?null:Number(value);}),questionComments=qs.map((q,i)=>card.querySelector(`.question-comment[data-index="${i}"]`)?.value.trim()||''),feedback=card.querySelector('.overall-feedback').value.trim();if(qs.some((q,i)=>q.scoreEnabled&&(!Number.isInteger(scores[i])||scores[i]<q.min||scores[i]>q.max))||(a.schemaVersion!==2&&feedback.length<8)){toast('請完成所有評分並確認分數範圍。');return;}button.disabled=true;const done=submissions.find(s=>s.assignmentId===a.id&&s.target===button.dataset.target),payload={assignmentId:a.id,target:button.dataset.target,scores,feedback,evaluatorUid:user.uid,evaluatorName:profile.name,createdAt:done?.createdAt||serverTimestamp(),...(a.schemaVersion===2?{questionComments}:{}),...(done?{updatedAt:serverTimestamp()}:{})};try{const ar=doc(db,'assignments',a.id),sr=doc(db,'submissions',`${a.id}_${user.uid}_${button.dataset.target}`);await runTransaction(db,async tx=>{const snap=await tx.get(ar);if(!snap.exists())throw Error('評量不存在');const latest=snap.data();if(JSON.stringify(questionsFor(latest))!==JSON.stringify(qs))throw Error('題目已更新，請重新整理後填寫。');if(latest.questionsLocked===false)tx.update(ar,{questionsLocked:true,lockSubmissionId:sr.id});tx.set(sr,payload);});toast(done?'評分已更新':'評分已送出');}catch(e){button.disabled=false;toast(e.message.includes('題目已更新')?e.message:'送出失敗，請確認活動仍開放且允許重交。');}}
+// Firestore map fields can arrive in different key orders across reads.
+function questionFingerprint(questions) {
+  return JSON.stringify(questions,(_,value)=>{
+    if (!value || typeof value!=='object' || Array.isArray(value)) return value;
+    return Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]]));
+  });
+}
+async function saveStudentReview(assignment, submission, questions, payload) {
+  let attemptedLock = false;
+  const save = (lockIfNeeded) => runTransaction(db,async tx=>{
+    const snapshot=await tx.get(assignment);
+    if (!snapshot.exists()) throw Error('評量不存在');
+    const current=snapshot.data();
+    if (questionFingerprint(questionsFor(current))!==questionFingerprint(questions)) {
+      throw Error('題目已更新，請重新整理後填寫。');
+    }
+    if (current.questionsLocked===false && lockIfNeeded) {
+      attemptedLock=true;
+      tx.update(assignment,{questionsLocked:true,lockSubmissionId:submission.id});
+    }
+    tx.set(submission,payload);
+  });
+  try {
+    await save(true);
+  } catch (error) {
+    // Another reviewer may have locked the questions before this write reached Firestore.
+    if (!attemptedLock || error.code!=='permission-denied') throw error;
+    const latest=await getDocFromServer(assignment);
+    if (latest.data()?.questionsLocked!==true) throw error;
+    await save(false);
+  }
+}
+async function submitReview(button){const a=assignmentRows.find(a=>a.id===button.dataset.a),card=button.closest('.student-card'),qs=questionsFor(a),scores=qs.map((q,i)=>{if(!q.scoreEnabled)return null;const el=card.querySelector(`.stars[data-index="${i}"]`),input=card.querySelector(`.score-input[data-index="${i}"]`),value=el?el.dataset.value:input?.value;return value===undefined||value===''?null:Number(value);}),questionComments=qs.map((q,i)=>card.querySelector(`.question-comment[data-index="${i}"]`)?.value.trim()||''),feedback=card.querySelector('.overall-feedback').value.trim();if(qs.some((q,i)=>q.scoreEnabled&&(!Number.isInteger(scores[i])||scores[i]<q.min||scores[i]>q.max))||(a.schemaVersion!==2&&feedback.length<8)){toast('請完成所有評分並確認分數範圍。');return;}button.disabled=true;const done=submissions.find(s=>s.assignmentId===a.id&&s.target===button.dataset.target),payload={assignmentId:a.id,target:button.dataset.target,scores,feedback,evaluatorUid:user.uid,evaluatorName:profile.name,createdAt:done?.createdAt||serverTimestamp(),...(a.schemaVersion===2?{questionComments}:{}),...(done?{updatedAt:serverTimestamp()}:{})};try{const ar=doc(db,'assignments',a.id),sr=doc(db,'submissions',`${a.id}_${user.uid}_${button.dataset.target}`);await saveStudentReview(ar,sr,qs,payload);toast(done?'評分已更新':'評分已送出');}catch(e){button.disabled=false;toast(e.message.includes('題目已更新')?e.message:'送出失敗，請確認活動仍開放且允許重交。');}}
 function toast(s){const el=$('#toast');el.textContent=s;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),3000)}
 if(!hasFirebase)show('login-view');
 function selectOptions(el,rows,label,blank){const old=el.value;el.innerHTML=(blank?'<option value="">'+esc(blank)+'</option>':'')+rows.map(r=>`<option value="${esc(r.id)}">${esc(label(r))}</option>`).join('');if(rows.some(r=>r.id===old))el.value=old;}
