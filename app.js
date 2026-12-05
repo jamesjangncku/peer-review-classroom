@@ -1,6 +1,6 @@
 import { questionsFor, createQuestionEditor, validateQuestions, percentScore, resultRows, csvText } from './assessment-tools.js';
 import { createRosterGrid, validateRosterRows } from './roster-grid.js';
-import { rosterIds, assessmentDraft, reviewTargets, expectedReviews, weeklyPresenters } from './course-model.js';
+import { rosterIds, assessmentDraft, reviewTargets, reviewProgress, weeklyPresenters } from './course-model.js';
 import { loginEmail } from './login-identity.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, updatePassword } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
@@ -28,6 +28,7 @@ function formAssessment(){return assessmentDraft(courses.find(c=>c.id===$('#a-co
 const reviewDrafts = new Map();
 const pendingReviews = new Set();
 let rosterStatus = 'loading';
+let reviewsStatus = 'loading';
 let editingAssessment = null;
 let assessmentAnonymous = true;
 let savingResultPrivacy = false;
@@ -119,7 +120,7 @@ function setError(s){$('#login-error').textContent=s}
 function authError(code){return ({'auth/invalid-credential':'帳號或密碼錯誤。','auth/invalid-email':'電子郵件格式不正確。','auth/too-many-requests':'登入嘗試過多，請稍後再試。'})[code]||'登入失敗，請檢查帳號密碼與 Firebase Authentication 設定。'}
 async function onUser(u){cleanup();user=u;if(!u){profile=null;show('login-view');return}try{const s=await getDoc(doc(db,'users',u.uid));if(!s.exists())throw Error('此帳號尚未完成課堂身分設定，請聯絡教師。');profile=s.data();enterApp();}catch(e){await signOut(auth);show('login-view');setError(e.message)}}
 function enterApp(){show(profile.role==='teacher'?'teacher-view':'student-view');$('#student-name').textContent=profile.name||'學生';$('#connection').classList.add('online');$('#connection').innerHTML='<i></i>'+(demo?'預覽模式':'已連線');$('#preview-switch').classList.toggle('hidden',!demo);$('#preview-switch').textContent=profile.role==='teacher'?'切換學生預覽':'切換教師預覽';listenData()}
-function cleanup(){document.querySelectorAll('dialog[open]').forEach(d=>d.close());managementStops.splice(0).forEach(f=>f());courseStops.splice(0).forEach(f=>f());courses=[];students=[];rosterStatus='loading';pendingAssessmentSelection=null;reviewDrafts.clear();pendingReviews.clear();selectedTargetsByAssignment.clear();assignmentRows=[];submissions=[];stopAssignments?.();stopSubs?.();stopProfile?.();stopAssignments=stopSubs=stopProfile=null}
+function cleanup(){document.querySelectorAll('dialog[open]').forEach(d=>d.close());managementStops.splice(0).forEach(f=>f());courseStops.splice(0).forEach(f=>f());courses=[];students=[];rosterStatus='loading';reviewsStatus='loading';pendingAssessmentSelection=null;reviewDrafts.clear();pendingReviews.clear();selectedTargetsByAssignment.clear();assignmentRows=[];submissions=[];stopAssignments?.();stopSubs?.();stopProfile?.();stopAssignments=stopSubs=stopProfile=null}
 function listenData(){
  if(demo){assignmentRows=loadDemo().assignments;submissions=loadDemo().submissions;renderTeacher();renderStudent();return;}
  const teacher=profile.role==='teacher';
@@ -130,11 +131,16 @@ function listenData(){
     if(!snap.metadata.fromCache) rosterStatus='ready';
     renderRoster();
     syncAssessmentSave();
-  },err=>{rosterStatus='failed';syncAssessmentSave();toast('讀取名冊失敗：'+err.message);}));
+    renderTeacher();
+  },err=>{rosterStatus='failed';syncAssessmentSave();renderTeacher();toast('讀取名冊失敗：'+err.message);}));
   stopAssignments=onSnapshot(collection(db,'assignments'),snap=>{assignmentRows=snap.docs.map(d=>({id:d.id,...d.data()}));renderTeacher();});
  }
  const sq=teacher?collection(db,'submissions'):query(collection(db,'submissions'),where('evaluatorUid','==',user.uid));
- stopSubs=onSnapshot(sq,snap=>{submissions=snap.docs.map(d=>({id:d.id,...d.data()}));teacher?renderTeacher():renderStudent();},err=>toast('讀取回饋失敗：'+err.message));
+ stopSubs=onSnapshot(sq,{includeMetadataChanges:teacher},snap=>{
+   submissions=snap.docs.map(d=>({id:d.id,...d.data()}));
+   if(teacher && !snap.metadata.fromCache) reviewsStatus='ready';
+   teacher?renderTeacher():renderStudent();
+ },err=>{if(teacher){reviewsStatus='failed';renderTeacher();}toast('讀取回饋失敗：'+err.message);});
 }
 function listenCourseAssignments(){
  courseStops.splice(0).forEach(f=>f());assignmentRows=[];renderStudent();const batches=new Map();
@@ -170,10 +176,53 @@ if(choices.some(a=>a.id===prev))sel.value=prev;
 $('#open-results').disabled=sel.disabled;
 renderCopyOptions();
 if ($('#assessment-manager').open) renderAssessmentManager();
-const a=choices.find(a=>a.id===sel.value);for(const id of ['preview-assignment','download-summary','download-details'])$('#'+id).disabled=!a;$('#update-presenters').disabled=!a||a.status==='draft';const view=a?resultsAssessment(a):null;const current=a?submissions.filter(s=>s.assignmentId===a.id&&view.targets.includes(s.target)):[],expected=view?expectedReviews(view):0;const average=a?current.map(s=>percentScore(a,s)).filter(v=>v!==null):[];$('#stats').innerHTML=`<div class="stat-card">評量活動<div class="stat-value">${visible.length}</div></div><div class="stat-card">已收到評分<div class="stat-value">${current.length} / ${expected}</div></div><div class="stat-card">平均（百分制）<div class="stat-value">${average.length?(average.reduce((x,y)=>x+y,0)/average.length).toFixed(2):'—'}</div></div>`;
+const a=choices.find(a=>a.id===sel.value);for(const id of ['preview-assignment','download-summary','download-details'])$('#'+id).disabled=!a;$('#update-presenters').disabled=!a||a.status==='draft';const course=courses.find(c=>c.id===selected);const progress=a&&course?reviewProgress(a,course,students,submissions):{rows:[],counted:[]};const current=progress.counted,expected=progress.rows.reduce((total,row)=>total+row.expected,0);const average=a?current.map(s=>percentScore(a,s)).filter(v=>v!==null):[];$('#stats').innerHTML=`<div class="stat-card">評量活動<div class="stat-value">${visible.length}</div></div><div class="stat-card">已收到評分<div class="stat-value">${current.length} / ${expected}</div></div><div class="stat-card">平均（百分制）<div class="stat-value">${average.length?(average.reduce((x,y)=>x+y,0)/average.length).toFixed(2):'—'}</div></div>`;
 const old=$('#result-question').value;$('#result-question').innerHTML='<option value="-1">所有評分項目</option>'+(a?questionsFor(a).map((q,i)=>`<option value="${i}">${esc(q.title)}</option>`).join(''):'');if([...$('#result-question').options].some(o=>o.value===old))$('#result-question').value=old;
-$('#chart').innerHTML='';
-if(a)$('#chart').innerHTML=questionsFor(a).map((q,i)=>{if(!q.scoreEnabled)return '';const values=current.map(s=>s.scores[i]).filter(Number.isFinite),v=values.length?values.reduce((x,y)=>x+y,0)/values.length:0;return `<div class="rubric-row"><span>${esc(q.title)}</span><div class="bar-track"><i style="width:${v/q.max*100}%"></i></div><span>${values.length?v.toFixed(2):'—'} / ${q.max}</span></div>`;}).join('');renderResults();}
+renderReviewProgress(a,progress.rows);
+renderResults();
+}
+
+function renderReviewProgress(assessment,rows) {
+  const summary=$('#review-progress-summary'),filter=$('#review-progress-filter');
+  const content=$('#review-progress-content');
+  const ready=assessment && assessment.status!=='draft' && rosterStatus==='ready' && reviewsStatus==='ready' && rows.length;
+  filter.disabled=!ready;
+  if(!ready) {
+    summary.textContent='';
+    let message='請先選擇課程和評量。';
+    if(assessment?.status==='draft') message='這份評量尚未開放。';
+    else if(assessment && !(assessment.currentTargets||assessment.targets).length) message='尚未選取報告者。';
+    else if(assessment && rosterStatus==='failed') message='無法讀取學生名冊。';
+    else if(assessment && rosterStatus!=='ready') message='學生名冊載入中…';
+    else if(assessment && reviewsStatus==='failed') message='無法讀取評分紀錄。';
+    else if(assessment && reviewsStatus!=='ready') message='評分紀錄載入中…';
+    else if(assessment) message='本次沒有需要評分的學生。';
+    content.innerHTML=`<p class="muted">${message}</p>`;
+    return;
+  }
+  const groups={
+    none:rows.filter(row=>row.received===0),
+    partial:rows.filter(row=>row.received>0&&row.missing.length),
+    complete:rows.filter(row=>!row.missing.length)
+  };
+  summary.textContent=`${assessment.active===false?'評分已暫停 · ':''}未開始 ${groups.none.length} 人 · 已評部分 ${groups.partial.length} 人 · 已評完 ${groups.complete.length} 人`;
+  const shown={
+    pending:[...groups.none,...groups.partial],all:[...groups.none,...groups.partial,...groups.complete],...groups
+  }[filter.value];
+  if(!shown.length) {
+    content.innerHTML=`<p class="muted">${filter.value==='pending'?'所有應評分的學生均已完成。':'此狀態目前沒有學生。'}</p>`;
+    return;
+  }
+  content.innerHTML=`<div class="table-wrap"><table class="review-progress-table">
+    <thead><tr><th scope="col">學生</th><th scope="col">已評／應評</th><th scope="col">尚未評分對象</th></tr></thead>
+    <tbody>${shown.map(row=>`<tr>
+      <td><strong>${esc(row.student?.name||'學生資料缺漏')}</strong>${row.student?.studentId?`<small>${esc(row.student.studentId)}</small>`:''}</td>
+      <td>${row.received}／${row.expected}</td>
+      <td>${row.missing.length?row.missing.map(esc).join('、'):'—'}</td>
+    </tr>`).join('')}</tbody></table></div>`;
+}
+$('#review-progress-filter').onchange=renderTeacher;
+
 function resultsAssessment(a){return $('#result-scope').value==='all'?{...a,currentTargets:a.targets}: {...a,targets:a.currentTargets||a.targets};}
 function rowsForResults(){const a=selectedAssessment();return a?resultRows(resultsAssessment(a),submissions,reviewTargets,Number($('#result-question').value)):[];}
 function renderResults(){syncResultPrivacy();const rows=rowsForResults(),sort=$('#result-sort').value;const ranked=[...rows].sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));$('#results-chart').innerHTML=ranked.map(r=>`<div class="result-bar-row"><span>${esc(r.target)}</span><div class="result-bar-track"><i style="width:${r.average===null?0:Math.max(0,Math.min(100,r.average))}%"></i></div><strong>${r.average===null?'尚無評分':r.average.toFixed(2)+' 分 · 第 '+r.rank+' 名'}</strong></div>`).join('')||'<p>尚無評分對象</p>'; if(sort==='rank')rows.sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));$('#results-table').innerHTML=rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.target)}</td><td>${r.average===null?'—':r.average.toFixed(2)}</td><td>${r.rank??'—'}</td><td>${r.received} / ${r.missing}</td><td><button class="quiet" data-result-target="${esc(r.target)}">詳細內容</button></td></tr>`).join('')||'<tr><td colspan="6">尚無評量結果</td></tr>';document.querySelectorAll('[data-result-target]').forEach(b=>b.onclick=()=>showResultDetails(b.dataset.resultTarget));}

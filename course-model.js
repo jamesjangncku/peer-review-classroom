@@ -35,6 +35,32 @@ export function reviewTargets(a,uid,name='') {
 }
 export function expectedReviews(a){return a.evaluatorUids?a.evaluatorUids.reduce((n,uid)=>n+reviewTargets(a,uid).length,0):a.targets.length*(a.targets.length-1);}
 
+export function reviewProgress(assessment, course, students, submissions) {
+  const eligible = new Set(assessment.evaluatorUids || []);
+  const profiles = new Map(students.map(student => [student.id, student]));
+  const records = new Map();
+  for (const submission of submissions) {
+    if (submission.assignmentId !== assessment.id) continue;
+    if (!records.has(submission.evaluatorUid)) records.set(submission.evaluatorUid, new Map());
+    records.get(submission.evaluatorUid).set(submission.target, submission);
+  }
+  const rows = [];
+  const counted = [];
+  for (const uid of course.memberUids) {
+    if (!eligible.has(uid)) continue;
+    const student = profiles.get(uid);
+    const targets = reviewTargets(assessment, uid, student?.name);
+    if (!targets.length) continue;
+    const reviews = records.get(uid);
+    const missing = targets.filter(target => !reviews?.has(target));
+    for (const target of targets) {
+      if (reviews?.has(target)) counted.push(reviews.get(target));
+    }
+    rows.push({student, missing, received: targets.length - missing.length, expected: targets.length});
+  }
+  return {rows, counted};
+}
+
 export function weeklyPresenters(a,course,students,type,selected){
  const targets=[...a.targets],targetUids={...a.targetUids},targetMembers={...a.targetMembers},currentTargets=[];
  // Backfill immutable identities for old individual assessments.

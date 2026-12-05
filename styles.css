@@ -59,3 +59,13 @@ th,td{padding:7px 9px}
 .teacher-filters select{width:100%;min-width:0;text-overflow:ellipsis}
 @media(max-width:600px){.teacher-filters{grid-template-columns:minmax(0,1fr)}}
 
+.review-progress-header{flex-wrap:wrap;gap:4px 12px}
+.review-progress-header>div{flex:1 0 220px}
+.review-progress-header>label{margin:0}
+.review-progress-header>select{min-width:110px;max-width:none}
+.review-progress-table td{vertical-align:top}
+.review-progress-table td:first-child{min-width:105px}
+.review-progress-table td:nth-child(2),.review-progress-table th:nth-child(2){white-space:nowrap}
+.review-progress-table td small{display:block;color:#65716a;font-weight:400}
+.review-progress-table td:last-child{overflow-wrap:anywhere}
+
