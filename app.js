@@ -1,5 +1,5 @@
 import { questionsFor, createQuestionEditor, validateQuestions, percentScore, resultRows, csvText } from './assessment-tools.js';
-import { createRosterGrid, validateRosterRows } from './roster-grid.js?v=20261204-2';
+import { createRosterGrid, validateRosterRows } from './roster-grid.js';
 import { rosterIds, assessmentDraft, reviewTargets, expectedReviews, weeklyPresenters } from './course-model.js';
 import { loginEmail } from './login-identity.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
