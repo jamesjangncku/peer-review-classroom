@@ -40,7 +40,8 @@ service cloud.firestore {
         && request.resource.data.title is string && request.resource.data.title.size() > 0
         && request.resource.data.rubric is list && request.resource.data.rubric.size() > 0
         && request.resource.data.rubric.size() <= 12
-        && request.resource.data.targets is list && request.resource.data.targets.size() >= 1
+        && request.resource.data.targets is list
+        && (request.resource.data.targets.size() >= 1 || request.resource.data.reviewMode == 'selected-students')
         && request.resource.data.targetUids is map && request.resource.data.evaluatorUids is list
         && request.resource.data.evaluatorUids == get(/databases/$(database)/documents/courses/$(request.resource.data.courseId)).data.memberUids
         && request.resource.data.reviewMode in ['all-others','other-groups','selected-students','selected-groups']
@@ -143,4 +144,6 @@ service cloud.firestore {
     }
   }
 }
+
+
 
