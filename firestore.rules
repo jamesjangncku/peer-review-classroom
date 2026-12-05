@@ -51,7 +51,10 @@ service cloud.firestore {
     match /assignments/{id} {
       allow read: if teacher() || (student() && member(resource.data.courseId) && resource.data.active == true);
       allow create: if teacher() && validAssessment()
-        && request.resource.data.status == 'draft' && request.resource.data.active == false && request.resource.data.deleted == false
+        && ((request.resource.data.status == 'draft' && request.resource.data.active == false)
+          || (request.resource.data.status == 'published' && request.resource.data.active == true
+            && request.resource.data.publishedAt == request.time))
+        && request.resource.data.deleted == false
         && request.resource.data.questionsLocked == false;
       allow update: if teacher() && (
         (resource.data.get('deleted',false) == false && resource.data.get('status','published') == 'draft' && validAssessment()
@@ -62,7 +65,13 @@ service cloud.firestore {
         || (resource.data.get('deleted',false) == false && resource.data.get('status','published') == 'published'
           && resource.data.get('questionsLocked',true) == false && validQuestions(request.resource.data)
           && request.resource.data.rubric is list && request.resource.data.rubric.size() > 0 && request.resource.data.rubric.size() <= 12
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rubric','questionConfigs','updatedAt'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','rubric','questionConfigs','instructions','allowRevision','anonymous','status','active','publishedAt','updatedAt'])
+          && request.resource.data.get('status','published') == 'published'
+          && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80
+          && (request.resource.data.active == resource.data.active
+            || (request.resource.data.active == true && request.resource.data.publishedAt == request.time))
+          && (request.resource.data.get('publishedAt',null) == resource.data.get('publishedAt',null)
+            || request.resource.data.publishedAt == request.time)
           && request.resource.data.updatedAt == request.time)
         || (resource.data.get('deleted',false) == false && resource.data.get('status','published') == 'published'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active']))
