@@ -136,12 +136,24 @@ if(!hasFirebase)show('login-view');
 function selectOptions(el,rows,label,blank){const old=el.value;el.innerHTML=(blank?'<option value="">'+esc(blank)+'</option>':'')+rows.map(r=>`<option value="${esc(r.id)}">${esc(label(r))}</option>`).join('');if(rows.some(r=>r.id===old))el.value=old;}
 function renderCourses(){if(profile.role==='teacher'){const live=courses.filter(c=>!c.archived),archived=courses.filter(c=>c.archived);selectOptions($('#teacher-course'),live,c=>c.name,'全部課程');selectOptions($('#roster-course'),live,c=>c.name);selectOptions($('#a-course'),live,c=>c.name);selectOptions($('#archived-course'),archived,c=>c.name,'選擇已移除課程');$('#restore-course').disabled=!$('#archived-course').value;renderRoster();renderTeacher();}else{selectOptions($('#student-course'),courses,c=>c.name,'全部課程');}}
 function renderRoster(){const c=courses.find(c=>c.id===$('#roster-course').value);$('#course-name').value=c?.name||'';rosterGrid.write(c?c.memberUids.map(uid=>students.find(s=>s.id===uid)).filter(Boolean).map(s=>({...s,group:c.groupByUid?.[s.id]||''})):[]);$('#roster-count').textContent=c?`已加入 ${c.memberUids.length} 人`:'先建立課程';$('#roster-table').innerHTML=c?students.filter(s=>c.memberUids.includes(s.id)).map(s=>`<tr><td>${esc(s.studentId)}</td><td>${esc(s.name)}</td></tr>`).join(''):'';}
+const assessmentInstructions = $('#a-instructions');
+function resizeAssessmentInstructions() {
+  if (!assessmentInstructions.clientWidth) return;
+  assessmentInstructions.style.height = 'auto';
+  const style = getComputedStyle(assessmentInstructions);
+  const borders = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+  assessmentInstructions.style.height = Math.ceil(assessmentInstructions.scrollHeight + borders) + 'px';
+}
+assessmentInstructions.addEventListener('input',resizeAssessmentInstructions);
+window.addEventListener('resize',resizeAssessmentInstructions);
+
 function loadAssessmentFields(source) {
   $('#a-title').value=source.title;
   questionEditor.write(questionsFor(source));
   $('#a-instructions').value=source.instructions||'';
   $('#a-revision').value=source.allowRevision?'yes':'no';
   $('#a-anonymous').checked=source.anonymous!==false;
+  resizeAssessmentInstructions();
 }
 function openAssessment(source, editing=false) {
   if (demo) {toast('請以正式教師帳號登入。');return;}
@@ -170,6 +182,7 @@ function openAssessment(source, editing=false) {
     renderPresenters();
   }
   if (!$('#assignment-dialog').open) $('#assignment-dialog').showModal();
+  resizeAssessmentInstructions();
   renderTeacher();
 }
 function renderCopyOptions() {
