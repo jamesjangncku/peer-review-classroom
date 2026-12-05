@@ -421,7 +421,21 @@ $('#manage-edit').onclick=()=>{
 function openStudentPreview(a){previewAssessment=a;const ids=a.evaluatorUids||[];$('#preview-student').innerHTML=ids.map(uid=>`<option value="${esc(uid)}">${esc(students.find(s=>s.id===uid)?.name||uid)}</option>`).join('');renderPreview();$('#student-preview-dialog').showModal();}
 function renderPreview(){const a=previewAssessment,uid=$('#preview-student').value;if(!a)return;const targets=reviewTargets(a,uid,students.find(s=>s.id===uid)?.name);const previewTargets=targets.length?targets:(!(a.currentTargets||a.targets).length?['報告者（預覽）']:[]);$('#preview-content').innerHTML=previewTargets.map(t=>reviewCard(a,t,null).replace('submit-review','preview-review').replace('送出評分 →','試填完成（不送出）')).join('')||'<p class="empty">此學生是報告者／組員，本次無需評分。</p>';wireRatings($('#preview-content'));$('#preview-content').querySelectorAll('.preview-review').forEach(b=>b.onclick=()=>{$('#preview-message').textContent='預覽試填完成，不會送出或產生成績。';});$('#preview-message').textContent='';}
 $('#preview-student').onchange=renderPreview;
-$('#close-student-preview').onclick=()=>$('#student-preview-dialog').close();
+const studentPreviewDialog=$('#student-preview-dialog');
+function isPreviewBackdrop(event) {
+  if(event.target!==studentPreviewDialog) return false;
+  const {left,top,right,bottom}=studentPreviewDialog.getBoundingClientRect();
+  return event.clientX<left || event.clientX>=right || event.clientY<top || event.clientY>=bottom;
+}
+let previewPointerStartedOutside=false;
+studentPreviewDialog.addEventListener('pointerdown',event=>{
+  previewPointerStartedOutside=isPreviewBackdrop(event);
+});
+studentPreviewDialog.addEventListener('click',event=>{
+  if(previewPointerStartedOutside && isPreviewBackdrop(event)) studentPreviewDialog.close();
+  previewPointerStartedOutside=false;
+});
+studentPreviewDialog.addEventListener('close',()=>{previewPointerStartedOutside=false;});
 $('#preview-assignment').onclick=()=>{const a=selectedAssessment();if(a)openStudentPreview(a);};
 
 function renderTrash(){const selected=$('#teacher-course').value;const deleted=assignmentRows.filter(a=>a.deleted&&(!selected||a.courseId===selected));selectOptions($('#trash-select'),deleted,a=>a.title,'選擇要還原的評量');$('#trash-count').textContent=`垃圾桶：${deleted.length} 個評量`;$('#restore-assignment').disabled=!$('#trash-select').value;}
