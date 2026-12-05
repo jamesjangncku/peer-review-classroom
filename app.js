@@ -183,10 +183,9 @@ renderResults();
 }
 
 function renderReviewProgress(assessment,rows) {
-  const summary=$('#review-progress-summary'),filter=$('#review-progress-filter');
+  const summary=$('#review-progress-summary');
   const content=$('#review-progress-content');
   const ready=assessment && assessment.status!=='draft' && rosterStatus==='ready' && reviewsStatus==='ready' && rows.length;
-  filter.disabled=!ready;
   if(!ready) {
     summary.textContent='';
     let message='請先選擇課程和評量。';
@@ -206,11 +205,9 @@ function renderReviewProgress(assessment,rows) {
     complete:rows.filter(row=>!row.missing.length)
   };
   summary.textContent=`${assessment.active===false?'評分已暫停 · ':''}未開始 ${groups.none.length} 人 · 已評部分 ${groups.partial.length} 人 · 已評完 ${groups.complete.length} 人`;
-  const shown={
-    pending:[...groups.none,...groups.partial],all:[...groups.none,...groups.partial,...groups.complete],...groups
-  }[filter.value];
+  const shown=[...groups.none,...groups.partial];
   if(!shown.length) {
-    content.innerHTML=`<p class="muted">${filter.value==='pending'?'所有應評分的學生均已完成。':'此狀態目前沒有學生。'}</p>`;
+    content.innerHTML='<p class="muted">所有應評分的學生均已完成。</p>';
     return;
   }
   content.innerHTML=`<div class="table-wrap"><table class="review-progress-table">
@@ -221,7 +218,6 @@ function renderReviewProgress(assessment,rows) {
       <td>${row.missing.length?row.missing.map(esc).join('、'):'—'}</td>
     </tr>`).join('')}</tbody></table></div>`;
 }
-$('#review-progress-filter').onchange=renderTeacher;
 
 function resultsAssessment(a){return $('#result-scope').value==='all'?{...a,currentTargets:a.targets}: {...a,targets:a.currentTargets||a.targets};}
 function rowsForResults(){const a=selectedAssessment();return a?resultRows(resultsAssessment(a),submissions,reviewTargets,Number($('#result-question').value)):[];}
