@@ -51,3 +51,6 @@ th,td{padding:7px 9px}
 #roster-dialog .action-row button{font-size:14px;min-height:34px;padding:6px 10px}
 @media(max-width:740px){input,select,textarea{font-size:16px}.roster-grid input[data-field]{font-size:16px}.roster-grid th:first-child,.roster-grid td:first-child{width:90px}.roster-row-controls .roster-row-delete{min-width:32px;min-height:32px}.roster-grid th,.roster-grid td{height:36px}.roster-grid input[data-field],.roster-row-controls{min-height:36px}}
 
+.assessment-management{margin:12px 0;padding:10px 12px;border:1px solid #dbe4dd;border-radius:8px}.assessment-management summary{cursor:pointer;font-size:15px;font-weight:600;color:#24775d}.assessment-management .action-row{gap:6px;margin:8px 0}.assessment-management label{margin-top:8px}
+.assessment-management button:not(:disabled){background:#24775d;color:#fff;border:0;border-radius:6px;padding:8px 13px}.assessment-management button:disabled{background:#e1e8e2;color:#8b9990;border:0;border-radius:6px;padding:8px 13px;opacity:1;cursor:not-allowed}
+
