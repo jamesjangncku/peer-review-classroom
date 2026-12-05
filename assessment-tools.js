@@ -3,31 +3,6 @@ export function validateQuestions(rows){if(!rows.length||rows.length>12)throw Er
 export function percentScore(a,s,index=-1){const qs=questionsFor(a),values=qs.flatMap((q,i)=>q.scoreEnabled&&(index<0||index===i)&&Number.isFinite(s.scores[i])?[s.scores[i]/q.max*100]:[]);return values.length?values.reduce((x,y)=>x+y,0)/values.length:null;}
 export function resultRows(a,subs,targetsFor,index=-1){const rows=a.targets.map(target=>{const responses=subs.filter(s=>s.assignmentId===a.id&&s.target===target),values=responses.map(s=>percentScore(a,s,index)).filter(v=>v!==null),expected=a.evaluatorUids.filter(uid=>targetsFor(a,uid).includes(target)).length;return {target,responses,received:responses.length,expected,missing:Math.max(0,expected-responses.length),average:values.length?values.reduce((x,y)=>x+y,0)/values.length:null};});return rows.map(r=>({...r,rank:r.average===null?null:1+rows.filter(x=>x.average!==null&&x.average>r.average).length}));}
 export function csvText(rows){return '\uFEFF'+rows.map(row=>row.map(value=>{let s=String(value??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';}).join(',')).join('\r\n');}
-
-export function groupQuestionResults(assessment, submissions) {
-  const questions=questionsFor(assessment)
-    .map((question,index)=>({...question,index}))
-    .filter(question=>question.scoreEnabled);
-  const groupTargets=assessment.targets.filter(target=>{
-    if(assessment.targetUids?.[target]) return false;
-    return assessment.targetUids?.[target]==='' && !!assessment.targetMembers?.[target]
-      || assessment.presentationType==='groups' || assessment.reviewMode==='selected-groups';
-  });
-  const repliesByGroup=new Map(groupTargets.map(target=>[target,[]]));
-  for(const submission of submissions) {
-    if(submission.assignmentId===assessment.id) repliesByGroup.get(submission.target)?.push(submission);
-  }
-  const groups=groupTargets.map(target=>{
-    const replies=repliesByGroup.get(target);
-    const averages=questions.map(question=>{
-      const scores=replies.map(reply=>reply.scores?.[question.index]).filter(Number.isFinite);
-      return scores.length ? scores.reduce((sum,score)=>sum+score/question.max*100,0)/scores.length : null;
-    });
-    return {target,averages};
-  });
-  return {questions,groups};
-}
-
 export function createQuestionEditor(root){
  const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function read(){return [...root.querySelectorAll('.question-editor-row')].map(row=>Object.fromEntries(['title','min','max','scoreEnabled','commentEnabled','lowLabel','midLabel','highLabel'].map(k=>{const input=row.querySelector(`[data-q="${k}"]`);return [k,input.type==='checkbox'?input.checked:input.value];})));}

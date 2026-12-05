@@ -33,6 +33,16 @@ export function templateValues(a) {
 export function reviewTargets(a,uid,name='') {
  return (a.currentTargets||a.targets).filter(t=>{if(a.targetMembers?.[t]?.includes(uid))return false;const targetUid=a.targetUids?.[t];if(targetUid?targetUid===uid:t===name)return false;return !targetUid&&a.targetMembers?.[t]?true:a.reviewMode!=='other-groups'||a.groupByUid?.[uid]!==a.groupByUid?.[targetUid];});
 }
+
+export function resultTargetsByType(assessment,type) {
+  const groupAssessment=assessment.presentationType==='groups'||assessment.reviewMode==='selected-groups';
+  return assessment.targets.filter(target=>{
+    const uid=assessment.targetUids?.[target];
+    const isGroup=!uid && (uid===''||groupAssessment||assessment.targetMembers?.[target]?.length>1);
+    return type==='groups'?isGroup:!isGroup;
+  });
+}
+
 export function expectedReviews(a){return a.evaluatorUids?a.evaluatorUids.reduce((n,uid)=>n+reviewTargets(a,uid).length,0):a.targets.length*(a.targets.length-1);}
 
 export function reviewProgress(assessment, course, students, submissions) {
@@ -82,4 +92,3 @@ export function weeklyPresenters(a,course,students,type,selected){
  }
  return {targets,targetUids,targetMembers,currentTargets,weeklyType:type};
 }
-
