@@ -23,3 +23,7 @@
 /* Consistent action states for teacher controls. */
 #teacher-view button.primary:not(:disabled),#teacher-view button.quiet:not(:disabled){background:#24775d;color:#fff;border:0;border-radius:6px;padding:8px 13px;opacity:1;cursor:pointer}#teacher-view button.primary:not(:disabled):hover,#teacher-view button.quiet:not(:disabled):hover{background:#1c624b}#teacher-view button.primary:disabled,#teacher-view button.quiet:disabled{background:#e1e8e2;color:#8b9990;border:0;border-radius:6px;padding:8px 13px;opacity:1;cursor:not-allowed}#teacher-view .teacher-shortcuts button{min-height:40px}
 
+
+
+.roster-grid th:first-child,.roster-grid td:first-child{width:116px}.roster-row-controls{display:flex;align-items:center;justify-content:center;gap:7px;min-height:40px;white-space:nowrap}.roster-grid .roster-row-controls .roster-row-select{width:18px;height:18px;min-height:0;display:inline-block;margin:0;padding:0;flex:none;box-shadow:none}.roster-row-controls [data-row-number]{min-width:22px;text-align:center}.roster-row-controls .roster-row-delete{display:inline-flex;align-items:center;justify-content:center;min-width:30px;min-height:30px;padding:0;border:1px solid #d0d8d1;border-radius:5px;background:#fff;color:#52665a;font-size:20px;line-height:1;cursor:pointer}.roster-grid{min-width:610px}
+
