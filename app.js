@@ -212,29 +212,51 @@ function renderReviewProgress(assessment,rows) {
     </tr>`).join('')}</tbody></table></div>`;
 }
 
-function rowsForResults(assessment=selectedAssessment()) {
-  if(!assessment) return [];
+function resultsAssessment(assessment) {
+  if(!assessment) return null;
   const targets=resultTargetsByType(assessment,$('#result-scope').value);
-  const filtered={...assessment,targets,currentTargets:targets};
-  const rows=resultRows(filtered,submissions,reviewTargets,Number($('#result-question').value));
+  return {...assessment,targets,currentTargets:targets};
+}
+
+function rowsForResults(assessment,questionIndex) {
+  const rows=resultRows(assessment,submissions,reviewTargets,questionIndex);
   if($('#result-sort').value==='rank') rows.sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));
   return rows;
+}
+
+function renderResultBars(rows) {
+  return rows.map(row=>{
+    const width=Math.max(0,Math.min(100,row.average??0));
+    const score=row.average===null?'尚無評分':row.average.toFixed(2)+' 分 · 第 '+row.rank+' 名';
+    return `<div class="result-bar-row"><span>${esc(row.target)}</span><div class="result-bar-track" aria-hidden="true"><i style="width:${width}%"></i></div><strong>${score}</strong></div>`;
+  }).join('');
 }
 
 function renderResults() {
   if($('#results-page').classList.contains('hidden')) return;
   const groupMode=$('#result-scope').value==='groups';
-  const rows=rowsForResults();
-  $('#result-chart-title').textContent=groupMode?'分組得分與排名':'個人得分與排名';
-  const count=rows.length+' '+(groupMode?'組':'人')+' · 百分制';
+  const questionIndex=Number($('#result-question').value);
+  const allQuestions=questionIndex===-1;
+  const assessment=resultsAssessment(selectedAssessment());
+  const questions=(assessment?questionsFor(assessment):[])
+    .map((question,index)=>({question,index}))
+    .filter(({question,index})=>question.scoreEnabled&&(allQuestions||index===questionIndex));
+  const title=groupMode?'分組得分與排名':'個人得分與排名';
+  const caption=allQuestions?'所有評分項目':questions[0]?.question.title;
+  $('#result-chart-title').textContent=caption?title+'｜'+caption:title;
   const status=$('#result-filter-status');
+  const count=(assessment?.targets.length??0)+' '+(groupMode?'組':'人')+' · 百分制';
   if(status.textContent!==count) status.textContent=count;
-  const empty=groupMode?'此評量沒有分組評分對象。':'此評量沒有個人評分對象。';
-  $('#results-chart').innerHTML=rows.map(row=>{
-    const width=Math.max(0,Math.min(100,row.average??0));
-    const score=row.average===null?'尚無評分':row.average.toFixed(2)+' 分 · 第 '+row.rank+' 名';
-    return `<div class="result-bar-row"><span>${esc(row.target)}</span><div class="result-bar-track" aria-hidden="true"><i style="width:${width}%"></i></div><strong>${score}</strong></div>`;
-  }).join('')||`<p class="muted">${empty}</p>`;
+  const chart=$('#results-chart');
+  if(!assessment?.targets.length || !questions.length) {
+    const message=!assessment?'請先選擇評量。':!questions.length?'此評量沒有可顯示的評分項目。':groupMode?'此評量沒有分組評分對象。':'此評量沒有個人評分對象。';
+    chart.innerHTML=`<p class="muted">${message}</p>`;
+    return;
+  }
+  chart.innerHTML=questions.map(({question,index})=>{
+    const bars=renderResultBars(rowsForResults(assessment,index));
+    return allQuestions?`<div class="result-question-chart"><h3>${esc(question.title)}</h3>${bars}</div>`:bars;
+  }).join('');
 }
 function reviewerIdentity(submission,profiles) {
   const student=profiles.get(submission.evaluatorUid);
@@ -558,7 +580,7 @@ function downloadResults() {
   const questions=questionsFor(assessment);
   const questionColumns=questions.flatMap(question=>[question.title+'分數',question.title+'評語']);
   const profiles=new Map(students.map(student=>[student.id,student]));
-  const stats=rowsForResults();
+  const stats=rowsForResults(resultsAssessment(assessment),Number($('#result-question').value));
   const targets=new Set(stats.map(row=>row.target));
 
   const rows=[

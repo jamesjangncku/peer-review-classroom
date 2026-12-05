@@ -74,3 +74,7 @@ th,td{padding:7px 9px}
 .result-chart-heading .muted{margin:0;white-space:nowrap}
 .result-filters select:focus-visible,.result-filters button:focus-visible{outline:2px solid #24735e;outline-offset:2px}
 .result-bar-row>span{overflow-wrap:anywhere}
+.result-chart-heading h2,.result-question-chart h3{overflow-wrap:anywhere}
+.result-chart-heading{flex-wrap:wrap;gap:4px 14px}
+.result-question-chart{margin-top:12px;border-top:1px solid #e6ebe5;padding-top:10px}
+.result-question-chart h3{margin:0 0 5px;font-size:1rem}
