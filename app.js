@@ -118,6 +118,7 @@ sel.disabled=!visible.length;
 if(visible.some(a=>a.id===prev))sel.value=prev;
 $('#open-results').disabled=sel.disabled;
 renderCopyOptions();
+if ($('#assessment-manager').open) renderAssessmentManager();
 const a=visible.find(a=>a.id===sel.value);for(const id of ['delete-assignment','preview-assignment','download-summary','download-details'])$('#'+id).disabled=!a;$('#update-presenters').disabled=!a||a.status==='draft';$('#edit-assessment').disabled=!a||(a.status!=='draft'&&a.questionsLocked!==false);const view=a?resultsAssessment(a):null;const current=a?submissions.filter(s=>s.assignmentId===a.id&&view.targets.includes(s.target)):[],expected=view?expectedReviews(view):0;const average=a?current.map(s=>percentScore(a,s)).filter(v=>v!==null):[];$('#stats').innerHTML=`<div class="stat-card">評量活動<div class="stat-value">${visible.length}</div></div><div class="stat-card">已收到評分<div class="stat-value">${current.length} / ${expected}</div></div><div class="stat-card">平均（百分制）<div class="stat-value">${average.length?(average.reduce((x,y)=>x+y,0)/average.length).toFixed(2):'—'}</div></div>`;
 $('#assignment-detail').innerHTML=a?`<div class="assignment-summary"><div><strong>${esc(a.title)}</strong><small>${esc(a.className)} · ${(a.currentTargets||a.targets).length} 位／組本週報告者（歷史共 ${a.targets.length} 位／組）</small></div><span class="target-tag">${a.status==='draft'?'草稿（學生不可見）':'已發布'}</span></div><p>${esc(a.instructions||'')}</p><p class="muted">${a.allowRevision?'交卷後可修改重交':'交卷一次後不可修改'} · ${a.anonymous===false?'具名作答':'匿名呈現評分者'}</p><div class="progress-track"><i style="width:${expected?Math.min(100,current.length/expected*100):0}%"></i></div><p>完成 ${current.length} / ${expected} 份評分</p>`:'<p class="empty">請建立或選擇評量。</p>';
 const old=$('#result-question').value;$('#result-question').innerHTML='<option value="-1">所有評分項目</option>'+(a?questionsFor(a).map((q,i)=>`<option value="${i}">${esc(q.title)}</option>`).join(''):'');if([...$('#result-question').options].some(o=>o.value===old))$('#result-question').value=old;
@@ -215,6 +216,44 @@ $('#roster-form').onsubmit=async e=>{e.preventDefault();const c=courses.find(c=>
 
 let previewAssessment;
 function selectedAssessment(){return assignmentRows.find(a=>a.id===$('#assignment-select').value);}
+
+function managedAssessments() {
+  const courseId=$('#manage-course').value;
+  return assignmentRows.filter(a=>a.courseId===courseId && !a.deleted && a.status!=='draft');
+}
+
+function renderAssessmentManager(preferredId) {
+  const courseSelect=$('#manage-course');
+  const assessmentSelect=$('#manage-assessment');
+  const liveCourses=courses.filter(c=>!c.archived);
+  selectOptions(courseSelect,liveCourses,c=>c.name);
+  const assessments=managedAssessments();
+  selectOptions(assessmentSelect,assessments,a=>a.title,assessments.length?'':'尚無已發布評量');
+  if (assessments.some(a=>a.id===preferredId)) assessmentSelect.value=preferredId;
+  assessmentSelect.disabled=!assessments.length;
+  const selected=assessments.find(a=>a.id===assessmentSelect.value);
+  $('#manage-edit').disabled=selected?.questionsLocked!==false;
+  $('#manage-assessment-status').textContent=selected && selected.questionsLocked!==false?'此評量的題目已鎖定。':'';
+}
+
+$('#open-assessment-manager').onclick=()=>{
+  const overviewCourse=$('#teacher-course').value;
+  const selected=selectedAssessment();
+  const manager=$('#assessment-manager');
+  renderAssessmentManager();
+  const preferredCourse=selected?.courseId||overviewCourse;
+  if (courses.some(c=>c.id===preferredCourse&&!c.archived)) $('#manage-course').value=preferredCourse;
+  renderAssessmentManager(selected?.id);
+  manager.showModal();
+};
+$('#manage-course').onchange=()=>renderAssessmentManager();
+$('#manage-assessment').onchange=()=>renderAssessmentManager();
+$('#manage-edit').onclick=()=>{
+  const selected=managedAssessments().find(a=>a.id===$('#manage-assessment').value);
+  if (selected?.questionsLocked!==false) return;
+  $('#assessment-manager').close();
+  openAssessment(selected,true);
+};
 function openStudentPreview(a){previewAssessment=a;const ids=a.evaluatorUids||[];$('#preview-student').innerHTML=ids.map(uid=>`<option value="${esc(uid)}">${esc(students.find(s=>s.id===uid)?.name||uid)}</option>`).join('');renderPreview();$('#student-preview-dialog').showModal();}
 function renderPreview(){const a=previewAssessment,uid=$('#preview-student').value;if(!a)return;const targets=reviewTargets(a,uid,students.find(s=>s.id===uid)?.name);const previewTargets=targets.length?targets:(!(a.currentTargets||a.targets).length?['報告者（預覽）']:[]);$('#preview-content').innerHTML=previewTargets.map(t=>reviewCard(a,t,null).replace('submit-review','preview-review').replace('送出評分 →','試填完成（不送出）')).join('')||'<p class="empty">此學生是報告者／組員，本次無需評分。</p>';wireRatings($('#preview-content'));$('#preview-content').querySelectorAll('.preview-review').forEach(b=>b.onclick=()=>{$('#preview-message').textContent='預覽試填完成，不會送出或產生成績。';});$('#preview-message').textContent='';}
 $('#preview-student').onchange=renderPreview;
