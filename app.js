@@ -1,15 +1,15 @@
 import { questionsFor, createQuestionEditor, validateQuestions, percentScore, resultRows, csvText } from './assessment-tools.js';
 import { createRosterGrid, validateRosterRows } from './roster-grid.js?v=20261204-2';
-import { rosterIds, assessmentDraft, templateValues, reviewTargets, expectedReviews, weeklyPresenters } from './course-model.js';
+import { rosterIds, assessmentDraft, reviewTargets, expectedReviews, weeklyPresenters } from './course-model.js';
 import { loginEmail } from './login-identity.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, updatePassword } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { getFirestore, collection, doc, getDoc, addDoc, setDoc, onSnapshot, query, where, serverTimestamp, updateDoc, deleteDoc, runTransaction } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { getFirestore, collection, doc, getDoc, addDoc, setDoc, onSnapshot, query, where, serverTimestamp, updateDoc, runTransaction } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const $ = (s) => document.querySelector(s);
 const views = ['login-view','student-view','teacher-view','password-view'];
 let auth, db, user, profile, demo = false, assignmentRows = [], submissions = [], stopAssignments, stopSubs, stopProfile;
-let courses=[], students=[], templates=[], managementStops=[], courseStops=[], selectedTargetsByAssignment=new Map();
+let courses=[], students=[], managementStops=[], courseStops=[], selectedTargetsByAssignment=new Map();
 const rosterGrid=createRosterGrid($('#roster-grid-body'),$('#roster-error'));
 $('#add-roster-rows').onclick=()=>rosterGrid.add();
 const questionEditor=createQuestionEditor($('#question-editor'));
@@ -72,16 +72,13 @@ $('#assignment-form').addEventListener('submit', async e => {
         } else {
           tx.set(ref,{...a,status:'published',active:true,publishedAt:stamp,createdAt:stamp,createdBy:evaluator});
         }
-        tx.set(doc(db,'templates','assessment-'+ref.id),{
-          name:a.title,...templateValues(a),updatedAt:stamp,createdBy:evaluator
-        });
       });
       $('#teacher-course').value=a.courseId;
       renderTeacher();
       $('#assignment-select').value=ref.id;
       renderTeacher();
       $('#assignment-dialog').close();
-      toast('已發布並存為範本。');
+      toast('已發布。');
     } finally {
       savingAssessment = button.disabled = false;
     }
@@ -90,21 +87,19 @@ $('#assignment-form').addEventListener('submit', async e => {
   }
 });
 $('#assignment-select').addEventListener('change',renderTeacher);
-$('#manage-assignment-select').addEventListener('change',()=>{$('#assignment-select').value=$('#manage-assignment-select').value;renderTeacher();});
 
 function show(id){views.forEach(x=>$('#'+x).classList.toggle('hidden',x!==id));$('#logout').classList.toggle('hidden',id==='login-view');$('#open-password-settings').classList.toggle('hidden',id==='login-view'||id==='password-view'||demo)}
 function setError(s){$('#login-error').textContent=s}
 function authError(code){return ({'auth/invalid-credential':'帳號或密碼錯誤。','auth/invalid-email':'電子郵件格式不正確。','auth/too-many-requests':'登入嘗試過多，請稍後再試。'})[code]||'登入失敗，請檢查帳號密碼與 Firebase Authentication 設定。'}
 async function onUser(u){cleanup();user=u;if(!u){profile=null;show('login-view');return}try{const s=await getDoc(doc(db,'users',u.uid));if(!s.exists())throw Error('此帳號尚未完成課堂身分設定，請聯絡教師。');profile=s.data();enterApp();}catch(e){await signOut(auth);show('login-view');setError(e.message)}}
 function enterApp(){show(profile.role==='teacher'?'teacher-view':'student-view');$('#student-name').textContent=profile.name||'學生';$('#connection').classList.add('online');$('#connection').innerHTML='<i></i>'+(demo?'預覽模式':'已連線');$('#preview-switch').classList.toggle('hidden',!demo);$('#preview-switch').textContent=profile.role==='teacher'?'切換學生預覽':'切換教師預覽';listenData()}
-function cleanup(){document.querySelectorAll('dialog[open]').forEach(d=>d.close());managementStops.splice(0).forEach(f=>f());courseStops.splice(0).forEach(f=>f());courses=[];students=[];templates=[];assignmentRows=[];submissions=[];stopAssignments?.();stopSubs?.();stopProfile?.();stopAssignments=stopSubs=stopProfile=null}
+function cleanup(){document.querySelectorAll('dialog[open]').forEach(d=>d.close());managementStops.splice(0).forEach(f=>f());courseStops.splice(0).forEach(f=>f());courses=[];students=[];assignmentRows=[];submissions=[];stopAssignments?.();stopSubs?.();stopProfile?.();stopAssignments=stopSubs=stopProfile=null}
 function listenData(){
  if(demo){assignmentRows=loadDemo().assignments;submissions=loadDemo().submissions;renderTeacher();renderStudent();return;}
  const teacher=profile.role==='teacher';
  managementStops.push(onSnapshot(teacher?collection(db,'courses'):query(collection(db,'courses'),where('memberUids','array-contains',user.uid)),snap=>{courses=snap.docs.map(d=>({id:d.id,...d.data()}));renderCourses();if(!teacher)listenCourseAssignments();},err=>toast('讀取課程失敗：'+err.message)));
  if(teacher){
   managementStops.push(onSnapshot(query(collection(db,'users'),where('role','==','student')),snap=>{students=snap.docs.map(d=>({id:d.id,...d.data()}));renderRoster();}));
-  managementStops.push(onSnapshot(collection(db,'templates'),snap=>{templates=snap.docs.map(d=>({id:d.id,...d.data()}));renderTemplates();}));
   stopAssignments=onSnapshot(collection(db,'assignments'),snap=>{assignmentRows=snap.docs.map(d=>({id:d.id,...d.data()}));renderTeacher();});
  }
  const sq=teacher?collection(db,'submissions'):query(collection(db,'submissions'),where('evaluatorUid','==',user.uid));
@@ -121,12 +116,9 @@ function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt
 function renderTeacher(){const selected=$('#teacher-course').value,visible=assignmentRows.filter(a=>!a.deleted&&courses.some(c=>c.id===a.courseId&&!c.archived)&&(!selected||a.courseId===selected));renderTrash();const sel=$('#assignment-select'),prev=sel.value;sel.innerHTML=visible.map(a=>`<option value="${esc(a.id)}">${esc(a.title)}${a.status==='draft'?'（草稿）':'（已發布）'}</option>`).join('')||'<option value="">尚無評量</option>';
 sel.disabled=!visible.length;
 if(visible.some(a=>a.id===prev))sel.value=prev;
-const manage=$('#manage-assignment-select');
-manage.innerHTML=sel.innerHTML;
-manage.value=sel.value;
-manage.disabled=sel.disabled;
 $('#open-results').disabled=sel.disabled;
-const a=visible.find(a=>a.id===sel.value);for(const id of ['delete-assignment','copy-assignment','preview-assignment','download-summary','download-details'])$('#'+id).disabled=!a;$('#update-presenters').disabled=!a||a.status==='draft';$('#edit-assessment').disabled=!a||(a.status!=='draft'&&a.questionsLocked!==false);const view=a?resultsAssessment(a):null;const current=a?submissions.filter(s=>s.assignmentId===a.id&&view.targets.includes(s.target)):[],expected=view?expectedReviews(view):0;const average=a?current.map(s=>percentScore(a,s)).filter(v=>v!==null):[];$('#stats').innerHTML=`<div class="stat-card">評量活動<div class="stat-value">${visible.length}</div></div><div class="stat-card">已收到評分<div class="stat-value">${current.length} / ${expected}</div></div><div class="stat-card">平均（百分制）<div class="stat-value">${average.length?(average.reduce((x,y)=>x+y,0)/average.length).toFixed(2):'—'}</div></div>`;
+renderCopyOptions();
+const a=visible.find(a=>a.id===sel.value);for(const id of ['delete-assignment','preview-assignment','download-summary','download-details'])$('#'+id).disabled=!a;$('#update-presenters').disabled=!a||a.status==='draft';$('#edit-assessment').disabled=!a||(a.status!=='draft'&&a.questionsLocked!==false);const view=a?resultsAssessment(a):null;const current=a?submissions.filter(s=>s.assignmentId===a.id&&view.targets.includes(s.target)):[],expected=view?expectedReviews(view):0;const average=a?current.map(s=>percentScore(a,s)).filter(v=>v!==null):[];$('#stats').innerHTML=`<div class="stat-card">評量活動<div class="stat-value">${visible.length}</div></div><div class="stat-card">已收到評分<div class="stat-value">${current.length} / ${expected}</div></div><div class="stat-card">平均（百分制）<div class="stat-value">${average.length?(average.reduce((x,y)=>x+y,0)/average.length).toFixed(2):'—'}</div></div>`;
 $('#assignment-detail').innerHTML=a?`<div class="assignment-summary"><div><strong>${esc(a.title)}</strong><small>${esc(a.className)} · ${(a.currentTargets||a.targets).length} 位／組本週報告者（歷史共 ${a.targets.length} 位／組）</small></div><span class="target-tag">${a.status==='draft'?'草稿（學生不可見）':'已發布'}</span></div><p>${esc(a.instructions||'')}</p><p class="muted">${a.allowRevision?'交卷後可修改重交':'交卷一次後不可修改'} · ${a.anonymous===false?'具名作答':'匿名呈現評分者'}</p><div class="progress-track"><i style="width:${expected?Math.min(100,current.length/expected*100):0}%"></i></div><p>完成 ${current.length} / ${expected} 份評分</p>`:'<p class="empty">請建立或選擇評量。</p>';
 const old=$('#result-question').value;$('#result-question').innerHTML='<option value="-1">所有評分項目</option>'+(a?questionsFor(a).map((q,i)=>`<option value="${i}">${esc(q.title)}</option>`).join(''):'');if([...$('#result-question').options].some(o=>o.value===old))$('#result-question').value=old;
 $('#chart').innerHTML='';
@@ -144,20 +136,69 @@ if(!hasFirebase)show('login-view');
 function selectOptions(el,rows,label,blank){const old=el.value;el.innerHTML=(blank?'<option value="">'+esc(blank)+'</option>':'')+rows.map(r=>`<option value="${esc(r.id)}">${esc(label(r))}</option>`).join('');if(rows.some(r=>r.id===old))el.value=old;}
 function renderCourses(){if(profile.role==='teacher'){const live=courses.filter(c=>!c.archived),archived=courses.filter(c=>c.archived);selectOptions($('#teacher-course'),live,c=>c.name,'全部課程');selectOptions($('#roster-course'),live,c=>c.name);selectOptions($('#a-course'),live,c=>c.name);selectOptions($('#archived-course'),archived,c=>c.name,'選擇已移除課程');$('#restore-course').disabled=!$('#archived-course').value;renderRoster();renderTeacher();}else{selectOptions($('#student-course'),courses,c=>c.name,'全部課程');}}
 function renderRoster(){const c=courses.find(c=>c.id===$('#roster-course').value);$('#course-name').value=c?.name||'';rosterGrid.write(c?c.memberUids.map(uid=>students.find(s=>s.id===uid)).filter(Boolean).map(s=>({...s,group:c.groupByUid?.[s.id]||''})):[]);$('#roster-count').textContent=c?`已加入 ${c.memberUids.length} 人`:'先建立課程';$('#roster-table').innerHTML=c?students.filter(s=>c.memberUids.includes(s.id)).map(s=>`<tr><td>${esc(s.studentId)}</td><td>${esc(s.name)}</td></tr>`).join(''):'';}
-function renderTemplates(){selectOptions($('#a-template'),templates,t=>t.name,'不套用範本');$('#template-list').innerHTML=templates.length?templates.map(t=>`<div class="template-row"><span><strong>${esc(t.name)}</strong><small>${esc(t.rubric.join('、'))}</small></span><button class="quiet" data-use-template="${esc(t.id)}">套用建立評量</button><button class="quiet" data-edit-template="${esc(t.id)}">編輯</button><button class="quiet" data-delete-template="${esc(t.id)}">刪除</button></div>`).join(''):'<p class="muted">儲存常用評分項目，下次只需修改題目。</p>';document.querySelectorAll('[data-use-template]').forEach(b=>b.onclick=()=>{openAssessment();$('#a-template').value=b.dataset.useTemplate;applyTemplate();});document.querySelectorAll('[data-edit-template]').forEach(b=>b.onclick=()=>openTemplate(templates.find(t=>t.id===b.dataset.editTemplate)));document.querySelectorAll('[data-delete-template]').forEach(b=>b.onclick=async()=>{if(confirm('刪除這個範本？既有評量不受影響。'))try{await deleteDoc(doc(db,'templates',b.dataset.deleteTemplate));toast('範本已刪除');}catch(e){toast(e.message);}});}
-function openAssessment(source,editing=false){if(demo){toast('課程管理請以正式教師帳號登入。');return;}if(!courses.some(c=>!c.archived)){toast('請先建立課程並加入學生。');return;}if(savingAssessment)return;editingAssessment=editing?source:null;$('#assessment-editor-title').textContent=editing?'編輯評量':'建立評量';$('#assessment-save-error').textContent='';$('#a-course').disabled=editing&&source.status!=='draft';$('#assignment-form').reset();$('#a-id').value=editing?source.id:'';selectOptions($('#a-course'),courses.filter(c=>!c.archived),c=>c.name);const selected=$('#teacher-course').value;if(selected)$('#a-course').value=selected;if(source){$('#a-title').value=source.title+(editing?'':'（副本）');if(courses.some(c=>c.id===source.courseId))$('#a-course').value=source.courseId;questionEditor.write(questionsFor(source));$('#a-instructions').value=source.instructions||'';$('#a-revision').value=source.allowRevision?'yes':'no';$('#a-anonymous').checked=source.anonymous!==false;$('#a-presenter-type').value=source.weeklyType||source.presentationType||'all';renderPresenters(source.weeklyType?(source.currentTargets||source.targets).map(t=>source.weeklyType==='groups'?t.slice(1,-1):source.targetUids[t]):source.presenterIds||[]);}if(!source){questionEditor.write(questionsFor({rubric:['內容完整度','表達清晰度','問題回應']}).map(q=>({...q,max:10})));}if(!editing){$('#a-presenter-type').value='students';renderPresenters();}if(!$('#assignment-dialog').open)$('#assignment-dialog').showModal();renderTeacher();}
-function applyTemplate(){const t=templates.find(t=>t.id===$('#a-template').value);if(t){questionEditor.write(questionsFor(t));}}
-let pendingTemplateQuestions;
-function openTemplate(t){pendingTemplateQuestions=t?questionsFor(t):null;$('#template-form').reset();$('#t-id').value=t?.id||'';$('#t-name').value=t?.name||t?.title||'';$('#t-rubric').value=t?.rubric.join('\n')||'';$('#template-dialog').showModal();}
+function loadAssessmentFields(source) {
+  $('#a-title').value=source.title;
+  questionEditor.write(questionsFor(source));
+  $('#a-instructions').value=source.instructions||'';
+  $('#a-revision').value=source.allowRevision?'yes':'no';
+  $('#a-anonymous').checked=source.anonymous!==false;
+}
+function openAssessment(source, editing=false) {
+  if (demo) {toast('請以正式教師帳號登入。');return;}
+  const liveCourses=courses.filter(c=>!c.archived);
+  if (!liveCourses.length) {toast('請先建立課程並加入學生。');return;}
+  if (savingAssessment) return;
+  editingAssessment=editing?source:null;
+  $('#assignment-form').reset();
+  $('#assessment-editor-title').textContent=editing?'編輯評量':'建立評量';
+  $('#assessment-save-error').textContent='';
+  $('#a-course').disabled=editing&&source.status!=='draft';
+  selectOptions($('#a-course'),liveCourses,c=>c.name);
+  const courseId=source?.courseId||$('#teacher-course').value;
+  if (liveCourses.some(c=>c.id===courseId)) $('#a-course').value=courseId;
+  const copy=$('#copy-assessment-options');
+  copy.hidden=editing;
+  copy.open=false;
+  $('#copy-source-course').value='';
+  $('#a-presenter-type').value='students';
+  if (source) {
+    loadAssessmentFields(source);
+    $('#a-presenter-type').value=source.presentationType||'all';
+    renderPresenters(source.presenterIds||[]);
+  } else {
+    questionEditor.write(questionsFor({rubric:['內容完整度','表達清晰度','問題回應']}).map(q=>({...q,max:10})));
+    renderPresenters();
+  }
+  if (!$('#assignment-dialog').open) $('#assignment-dialog').showModal();
+  renderTeacher();
+}
+function renderCopyOptions() {
+  const candidates=assignmentRows.filter(a=>!a.deleted);
+  const courseSelect=$('#copy-source-course');
+  const sourceCourses=courses.filter(c=>candidates.some(a=>a.courseId===c.id));
+  selectOptions(courseSelect,sourceCourses,c=>c.name,'選擇課程');
+  courseSelect.disabled=!sourceCourses.length;
+  const assessmentSelect=$('#copy-source-assessment');
+  const sourceAssessments=candidates.filter(a=>a.courseId===courseSelect.value);
+  selectOptions(assessmentSelect,sourceAssessments,a=>a.title,'選擇評量');
+  assessmentSelect.disabled=!sourceAssessments.length;
+  $('#apply-assessment-copy').disabled=!assessmentSelect.value;
+}
+$('#copy-source-course').onchange=renderCopyOptions;
+$('#copy-source-assessment').onchange=renderCopyOptions;
+$('#apply-assessment-copy').onclick=()=>{
+  if (savingAssessment || editingAssessment) return;
+  const source=assignmentRows.find(a=>!a.deleted && a.courseId===$('#copy-source-course').value && a.id===$('#copy-source-assessment').value);
+  if (!source) return;
+  loadAssessmentFields(source);
+  $('#assessment-save-error').textContent='';
+  $('#a-title').focus();
+};
 $('#teacher-course').onchange=renderTeacher;
 $('#student-course').onchange=renderStudent;
 $('#roster-course').onchange=renderRoster;
-$('#a-template').onchange=applyTemplate;
-$('#new-template').onclick=()=>openTemplate();
-$('#copy-assignment').onclick=()=>openAssessment(assignmentRows.find(a=>a.id===$('#assignment-select').value));
 $('#new-course-form').onsubmit=async e=>{e.preventDefault();const name=$('#new-course-name').value.trim();if(!name)return;const b=e.submitter;b.disabled=true;try{await addDoc(collection(db,'courses'),{name,memberUids:[],createdBy:user.uid,createdAt:serverTimestamp()});e.target.reset();toast('課程已建立，請選擇課程並加入學號。');}catch(e){toast(e.message);}finally{b.disabled=false;}};
 $('#roster-form').onsubmit=async e=>{e.preventDefault();const c=courses.find(c=>c.id===$('#roster-course').value);if(!c){toast('請先建立課程');return;}let rows;try{rows=validateRosterRows(rosterGrid.read());}catch(err){$('#roster-error').textContent=err.message;return;}const ids=rows.map(r=>r.studentId);const members=ids.map(id=>students.find(s=>s.studentId.toUpperCase()===id));const missing=ids.filter((id,i)=>!members[i]);if(missing.length){$('#roster-error').textContent='尚無帳號的學號：'+missing.join('、')+'。請先由管理者建立帳號，再加入課程。';return;}const mismatched=rows.filter((r,i)=>r.name!==members[i].name);if(mismatched.length){$('#roster-error').textContent='姓名與既有帳號不一致：'+mismatched.map(r=>r.studentId).join('、')+'。請確認姓名，系統不會覆寫既有帳號。';return;}if(!$('#course-name').value.trim())return;try{await updateDoc(doc(db,'courses',c.id),{name:$('#course-name').value.trim(),memberUids:members.map(s=>s.id),groupByUid:Object.fromEntries(members.map((s,i)=>[s.id,rows[i].group||'']))});$('#roster-error').textContent='';document.getElementById('roster-dialog').close();toast('課程名冊已儲存，學生沿用原帳號。');}catch(e){toast(e.message);}};
-$('#template-form').onsubmit=async e=>{if(e.submitter?.value!=='save')return;e.preventDefault();const rubric=$('#t-rubric').value.split('\n').map(x=>x.trim()).filter(Boolean);if(!rubric.length||rubric.length>12){toast('請輸入1～12個評分項目');return;}const data={name:$('#t-name').value.trim(),rubric,questionConfigs:rubric.map((title,i)=>pendingTemplateQuestions?.[i]?.title===title?pendingTemplateQuestions[i]:questionsFor({rubric:[title]})[0]),updatedAt:serverTimestamp()};try{const id=$('#t-id').value;if(id)await updateDoc(doc(db,'templates',id),data);else await addDoc(collection(db,'templates'),{...data,createdBy:user.uid});$('#template-dialog').close();toast('範本已儲存');}catch(e){toast(e.message);}};
 
 let previewAssessment;
 function selectedAssessment(){return assignmentRows.find(a=>a.id===$('#assignment-select').value);}
@@ -200,8 +241,6 @@ $('#open-roster').onclick=()=>$('#roster-dialog').showModal();$('#close-roster')
 $('#open-results').onclick=()=>{if(!selectedAssessment()){toast('請先選擇評量。');return;}$('#teacher-overview').classList.add('hidden');$('#results-page').classList.remove('hidden');renderResults();window.scrollTo(0,0);};
 $('#back-results').onclick=()=>{$('#results-page').classList.add('hidden');$('#teacher-overview').classList.remove('hidden');window.scrollTo(0,0);};
 
-$('#open-templates').onclick=()=>$('#templates-dialog').showModal();
-$('#close-templates').onclick=()=>$('#templates-dialog').close();
 
 $('#trash-count').onclick=()=>$('#trash-dialog').showModal();
 $('#close-trash').onclick=()=>$('#trash-dialog').close();
