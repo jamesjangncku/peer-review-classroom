@@ -1,4 +1,4 @@
-import { questionsFor, createQuestionEditor, validateQuestions, percentScore, resultRows, csvText } from './assessment-tools.js';
+import { questionsFor, createQuestionEditor, validateQuestions, percentScore, resultRows, csvText, groupQuestionResults } from './assessment-tools.js';
 import { createRosterGrid, validateRosterRows } from './roster-grid.js';
 import { rosterIds, assessmentDraft, reviewTargets, reviewProgress, weeklyPresenters } from './course-model.js';
 import { loginEmail } from './login-identity.js';
@@ -175,7 +175,7 @@ $('#open-results').disabled=sel.disabled;
 renderCopyOptions();
 if ($('#assessment-manager').open) renderAssessmentManager();
 const a=choices.find(a=>a.id===sel.value);$('#preview-assignment').disabled=!a;$('#download-results').disabled=!a||(!demo&&(rosterStatus!=='ready'||reviewsStatus!=='ready'));$('#update-presenters').disabled=!a||a.status==='draft';const course=courses.find(c=>c.id===selected);const progress=a&&course?reviewProgress(a,course,students,submissions):{rows:[],counted:[]};const current=progress.counted,expected=progress.rows.reduce((total,row)=>total+row.expected,0);const average=a?current.map(s=>percentScore(a,s)).filter(v=>v!==null):[];$('#stats').innerHTML=`<div class="stat-card">評量活動<div class="stat-value">${visible.length}</div></div><div class="stat-card">已收到評分<div class="stat-value">${current.length} / ${expected}</div></div><div class="stat-card">平均（百分制）<div class="stat-value">${average.length?(average.reduce((x,y)=>x+y,0)/average.length).toFixed(2):'—'}</div></div>`;
-const old=$('#result-question').value;$('#result-question').innerHTML='<option value="-1">所有評分項目</option>'+(a?questionsFor(a).map((q,i)=>`<option value="${i}">${esc(q.title)}</option>`).join(''):'');if([...$('#result-question').options].some(o=>o.value===old))$('#result-question').value=old;
+const old=$('#result-question').value;$('#result-question').innerHTML='<option value="-1">所有評分項目</option>'+(a?questionsFor(a).map((q,i)=>q.scoreEnabled?`<option value="${i}">${esc(q.title)}</option>`:'').join(''):'');if([...$('#result-question').options].some(o=>o.value===old))$('#result-question').value=old;
 renderReviewProgress(a,progress.rows);
 renderResults();
 }
@@ -214,7 +214,89 @@ function renderReviewProgress(assessment,rows) {
 
 function resultsAssessment(a){return $('#result-scope').value==='all'?{...a,currentTargets:a.targets}: {...a,targets:a.currentTargets||a.targets};}
 function rowsForResults(){const a=selectedAssessment();return a?resultRows(resultsAssessment(a),submissions,reviewTargets,Number($('#result-question').value)):[];}
-function renderResults(){const rows=rowsForResults(),sort=$('#result-sort').value;const ranked=[...rows].sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));$('#results-chart').innerHTML=ranked.map(r=>`<div class="result-bar-row"><span>${esc(r.target)}</span><div class="result-bar-track"><i style="width:${r.average===null?0:Math.max(0,Math.min(100,r.average))}%"></i></div><strong>${r.average===null?'尚無評分':r.average.toFixed(2)+' 分 · 第 '+r.rank+' 名'}</strong></div>`).join('')||'<p>尚無評分對象</p>'; if(sort==='rank')rows.sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));$('#results-table').innerHTML=rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.target)}</td><td>${r.average===null?'—':r.average.toFixed(2)}</td><td>${r.rank??'—'}</td><td>${r.received} / ${r.missing}</td><td><button class="quiet" data-result-target="${esc(r.target)}">詳細內容</button></td></tr>`).join('')||'<tr><td colspan="6">尚無評量結果</td></tr>';document.querySelectorAll('[data-result-target]').forEach(b=>b.onclick=()=>showResultDetails(b.dataset.resultTarget));
+const chartColors=['#24735e','#3678ad','#9f632b','#8264a4','#a55265','#526430','#34546d','#813d77','#58616d','#8e453a','#624b2a','#3c6f71'];
+const chartColor=index=>chartColors[index%chartColors.length];
+const chartScore=score=>score===null?'—':score.toFixed(2);
+
+function renderGroupQuestionCharts(assessment, orderedRows, questionIndex) {
+  const section=$('#group-question-charts');
+  const {questions,groups}=assessment
+    ? groupQuestionResults(assessment,submissions)
+    : {questions:[],groups:[]};
+  section.hidden=!groups.length;
+  if(section.hidden) return;
+
+  const groupsByTarget=new Map(groups.map(group=>[group.target,group]));
+  const orderedGroups=orderedRows.map(row=>groupsByTarget.get(row.target)).filter(Boolean);
+  const selected=questions.findIndex(question=>question.index===questionIndex);
+  const visibleQuestions=selected===-1?questions:[questions[selected]];
+  const legend=(items,label,colorFor=(_,index)=>chartColor(index))=>items.map((item,index)=>
+    `<li><span class="score-key" style="--score-color:${colorFor(item,index)}"></span>${esc(label(item))}</li>`
+  ).join('');
+
+  $('#group-pie-legend').innerHTML=legend(questions,question=>question.title);
+  $('#group-pie-list').innerHTML=orderedGroups.map(({target,averages})=>{
+    const total=averages.reduce((sum,score)=>sum+(score??0),0);
+    let position=0;
+    const labels=[];
+    const segments=total>0?averages.flatMap((score,index)=>{
+      if(!(score>0)) return [];
+      const share=score/total*100;
+      const mid=(position+share/2)*Math.PI/50;
+      const color=chartColor(index);
+      if(share>=7 && (selected===-1 || selected===index)) {
+        labels.push(`<span style="left:${50+31*Math.sin(mid)}%;top:${50-31*Math.cos(mid)}%">${share.toFixed(1)}%</span>`);
+      }
+      const segment=`${color}${selected!==-1&&selected!==index?'55':''} ${position}% ${position+share}%`;
+      position+=share;
+      return [segment];
+    }):[];
+    const pie=segments.length
+      ? `<div class="group-pie" aria-hidden="true" style="background:conic-gradient(${segments.join(',')})">${labels.join('')}</div>`
+      : `<p class="muted">${averages.some(Number.isFinite)?'各題得分合計為 0':'尚無可繪製的評分'}</p>`;
+    const values=averages.map((score,index)=>
+      `<li class="${index===selected?'selected-score':''}"><span class="score-key" style="--score-color:${chartColor(index)}"></span><span class="score-visually-hidden">${esc(questions[index].title)} </span>${chartScore(score)}</li>`
+    ).join('');
+    return `<figure class="group-pie-item"><figcaption>${esc(target)}</figcaption>${pie}<ul class="score-legend pie-scores" aria-label="各題平均分數">${values}</ul></figure>`;
+  }).join('');
+
+  const groupColor=group=>chartColor(groups.indexOf(group));
+  $('#group-bar-legend').innerHTML=legend(orderedGroups,group=>group.target,groupColor);
+  const columns=visibleQuestions.map(question=>{
+    const questionPosition=questions.indexOf(question);
+    const bars=orderedGroups.map(group=>{
+      const {target,averages}=group;
+      const score=averages[questionPosition];
+      const height=score===null?0:Math.max(0,Math.min(100,score));
+      const label=`${target} · ${chartScore(score)}`;
+      return `<div class="group-score-bar" style="--bar-height:${height}%;--score-color:${groupColor(group)}" title="${esc(label)}"><span>${chartScore(score)}</span></div>`;
+    }).join('');
+    return `<div class="group-bar-column"><div class="group-bar-series">${bars}</div><div class="group-bar-label">${esc(question.title)}</div></div>`;
+  }).join('');
+  $('#group-bars').innerHTML=columns
+    ? `<div class="group-bar-axis" aria-hidden="true"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div><div class="group-bar-columns" aria-hidden="true" style="grid-template-columns:repeat(${visibleQuestions.length},minmax(${Math.max(145,orderedGroups.length*52)}px,1fr))">${columns}</div>`
+    : '<p class="muted">這份評量沒有計分題。</p>';
+
+  const table=$('#group-score-table');
+  table.hidden=!visibleQuestions.length;
+  $('#group-score-head').innerHTML=`<tr><th scope="col">組別</th>${visibleQuestions.map(question=>`<th scope="col">${esc(question.title)}</th>`).join('')}</tr>`;
+  $('#group-score-body').innerHTML=orderedGroups.map(group=>
+    `<tr><th scope="row">${esc(group.target)}</th>${visibleQuestions.map(question=>`<td>${chartScore(group.averages[questions.indexOf(question)])}</td>`).join('')}</tr>`
+  ).join('');
+}
+function renderResults(){
+const rows=rowsForResults(),sort=$('#result-sort').value;
+if(sort==='rank') rows.sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));
+if(!$('#results-page').classList.contains('hidden')) {
+  const scope=$('#result-scope').selectedOptions[0]?.textContent||'';
+  const question=$('#result-question').selectedOptions[0]?.textContent||'';
+  const order=$('#result-sort').selectedOptions[0]?.textContent||'';
+  const status=[scope,question,order,rows.length+' 位／組'].filter(Boolean).join(' · ');
+  if($('#result-filter-status').textContent!==status) $('#result-filter-status').textContent=status;
+  const assessment=selectedAssessment();
+  renderGroupQuestionCharts(assessment?resultsAssessment(assessment):null,rows,Number($('#result-question').value));
+}
+$('#results-chart').innerHTML=rows.map(r=>`<div class="result-bar-row"><span>${esc(r.target)}</span><div class="result-bar-track"><i style="width:${r.average===null?0:Math.max(0,Math.min(100,r.average))}%"></i></div><strong>${r.average===null?'尚無評分':r.average.toFixed(2)+' 分 · 第 '+r.rank+' 名'}</strong></div>`).join('')||'<p>尚無評分對象</p>';$('#results-table').innerHTML=rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.target)}</td><td>${r.average===null?'—':r.average.toFixed(2)}</td><td>${r.rank??'—'}</td><td>${r.received} / ${r.missing}</td><td><button class="quiet" data-result-target="${esc(r.target)}">詳細內容</button></td></tr>`).join('')||'<tr><td colspan="6">尚無評量結果</td></tr>';document.querySelectorAll('[data-result-target]').forEach(b=>b.onclick=()=>showResultDetails(b.dataset.resultTarget));
 if($('#result-detail-dialog').open) renderResultDetails($('#result-detail-title').textContent);
 }
 function reviewerIdentity(submission,profiles) {
@@ -583,7 +665,7 @@ function renderWeeklyOptions(){const a=assignmentRows.find(a=>a.id===weeklyAsses
 $('#update-presenters').onclick=()=>{const a=selectedAssessment();if(!a)return;weeklyAssessmentId=a.id;$('#weekly-context').textContent=[courses.find(c=>c.id===a.courseId)?.name||a.className,a.title].filter(Boolean).join(' · ');$('#weekly-type').value=a.weeklyType|| (a.presentationType==='groups'?'groups':'students');renderWeeklyOptions();$('#weekly-error').textContent='';$('#weekly-dialog').showModal();};
 $('#weekly-type').onchange=renderWeeklyOptions;$('#close-weekly').onclick=()=>$('#weekly-dialog').close();
 $('#weekly-form').onsubmit=async e=>{e.preventDefault();const selected=[...$('#weekly-options').querySelectorAll('input:checked')].map(i=>i.value),type=$('#weekly-type').value,button=e.submitter;button.disabled=true;try{await runTransaction(db,async tx=>{const ref=doc(db,'assignments',weeklyAssessmentId),snap=await tx.get(ref);if(!snap.exists())throw Error('找不到評量。');const a=snap.data();if(a.deleted||a.status==='draft')throw Error('請選擇未刪除的已發布評量。');const course=courses.find(c=>c.id===a.courseId);tx.update(ref,{...weeklyPresenters(a,course||{groupByUid:{}},students,type,selected),presentersUpdatedAt:serverTimestamp()});});$('#weekly-dialog').close();toast('本週報告者已更新，歷史成績保留。');}catch(e){$('#weekly-error').textContent='更新失敗：'+e.message;}finally{button.disabled=false;}};
-$('#result-scope').onchange=renderTeacher;
+$('#result-scope').onchange=renderResults;
 
 for(const [prefix,container] of [['weekly','#weekly-options'],['presenter','#presenter-options']]){
  for(const [action,checked] of [['all',true],['none',false]]){

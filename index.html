@@ -26,7 +26,29 @@
     <div><h2 id="review-progress-title">評分進度</h2><p id="review-progress-summary" class="muted" role="status"></p></div>
   </div>
   <div id="review-progress-content"></div>
-</section></div><section id="results-page" class="hidden"><div class="page-heading"><div><h1>評分結果與圖表</h1><p class="muted">依選定評量與結果範圍分析個人或組別。</p></div><button id="back-results" class="quiet" type="button">返回評量總覽</button></div><section class="card"><h2>得分與排名</h2><p class="muted">依目前選擇的評分項目顯示百分制平均；未評分者不列排名。</p><div id="results-chart"></div></section><section class="card responses-card"><div class="section-head"><div><div class="card-kicker">SUBMISSIONS</div><h2>回饋紀錄</h2></div><span id="live-label" class="live-label"><i></i>即時更新</span></div><div class="action-row"><label>結果範圍<select id="result-scope"><option value="current">目前報告者</option><option value="all">所有歷史結果</option></select></label><label>項目排名<select id="result-question"><option value="-1">所有評分項目</option></select></label><label>排序方式<select id="result-sort"><option value="roster">報告者順序</option><option value="rank">依排名</option></select></label><button id="download-results" class="quiet" type="button" disabled>下載結果 CSV</button></div><p class="muted">平均採百分制：各題得分÷該題滿分×100後取平均。未收到評分顯示「—」，不納入排名；同分同名次。</p><div class="table-wrap"><table><thead><tr><th>順序</th><th>報告者／組別</th><th>平均</th><th>排名</th><th>已評／未評</th><th>詳細內容</th></tr></thead><tbody id="results-table"></tbody></table></div></section></section>
+</section></div><section id="results-page" class="hidden"><div class="page-heading"><div><h1>評分結果與圖表</h1><p class="muted">依選定評量與結果範圍分析個人或組別。</p></div><button id="back-results" class="quiet" type="button">返回評量總覽</button></div><section class="card results-controls" aria-label="篩選與下載">
+<div class="result-filters"><label>結果範圍<select id="result-scope"><option value="current">目前報告者</option><option value="all">所有歷史結果</option></select></label><label>評分項目<select id="result-question"><option value="-1">所有評分項目</option></select></label><label>排序方式<select id="result-sort"><option value="roster">報告者順序</option><option value="rank">依排名</option></select></label><button id="download-results" class="quiet" type="button" disabled>下載結果 CSV</button></div>
+<p id="result-filter-status" class="muted" role="status"></p>
+</section>
+<section class="card"><h2>得分與排名</h2><p class="muted">依目前選擇的評分項目顯示百分制平均；未評分者不列排名。</p><div id="results-chart"></div></section>
+<div id="group-question-charts" hidden>
+<section class="card group-score-card" aria-labelledby="group-pie-heading">
+<h2 id="group-pie-heading">各組逐題得分</h2>
+<p class="muted">扇形顯示各題平均占該組各題平均分數合計的比例。選擇單題會標示該題，圖下依圖例列出各題百分制平均。</p>
+<ul id="group-pie-legend" class="score-legend" aria-label="評分項目圖例"></ul>
+<div id="group-pie-list" class="group-pie-list"></div>
+</section>
+<section class="card group-score-card" aria-labelledby="group-bar-heading">
+<h2 id="group-bar-heading">逐題各組得分</h2>
+<p class="muted">各題平均換算為百分制。未收到評分以「—」表示。</p>
+<ul id="group-bar-legend" class="score-legend" aria-label="組別圖例"></ul>
+<div id="group-bars" class="group-bars" tabindex="0" role="region" aria-label="逐題各組得分圖，可橫向捲動"></div>
+<details id="group-score-table" class="group-score-table"><summary>查看各組分數表</summary>
+<div class="table-wrap"><table><caption class="score-visually-hidden">各題平均得分（百分制）</caption><thead id="group-score-head"></thead><tbody id="group-score-body"></tbody></table></div>
+</details>
+</section>
+</div>
+<section class="card responses-card"><div class="section-head"><div><div class="card-kicker">SUBMISSIONS</div><h2>回饋紀錄</h2></div><span id="live-label" class="live-label"><i></i>即時更新</span></div><p class="muted">平均採百分制：各題得分÷該題滿分×100後取平均。未收到評分顯示「—」，不納入排名；同分同名次。</p><div class="table-wrap"><table><thead><tr><th>順序</th><th>報告者／組別</th><th>平均</th><th>排名</th><th>已評／未評</th><th>詳細內容</th></tr></thead><tbody id="results-table"></tbody></table></div></section></section>
       </section>
       <div id="toast" class="toast" role="status"></div>
     <dialog id="trash-dialog"><div class="section-head"><h2>垃圾桶</h2><button id="close-trash" type="button" class="quiet">關閉</button></div><p class="muted">刪除的評量會停止收集評分，成績保留；還原後回到刪除前的開放狀態。</p><select id="trash-select" aria-label="垃圾桶評量"></select><button id="restore-assignment" class="quiet">還原評量</button></dialog></main><footer><span>課堂評量工具</span><span>以尊重開始，以成長結束。</span></footer>
