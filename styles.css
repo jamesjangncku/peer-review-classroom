@@ -27,3 +27,27 @@
 
 .roster-grid th:first-child,.roster-grid td:first-child{width:116px}.roster-row-controls{display:flex;align-items:center;justify-content:center;gap:7px;min-height:40px;white-space:nowrap}.roster-grid .roster-row-controls .roster-row-select{width:18px;height:18px;min-height:0;display:inline-block;margin:0;padding:0;flex:none;box-shadow:none}.roster-row-controls [data-row-number]{min-width:22px;text-align:center}.roster-row-controls .roster-row-delete{display:inline-flex;align-items:center;justify-content:center;min-width:30px;min-height:30px;padding:0;border:1px solid #d0d8d1;border-radius:5px;background:#fff;color:#52665a;font-size:20px;line-height:1;cursor:pointer}.roster-grid{min-width:610px}
 
+/* Shared text scale and compact data tables. */
+body{font-size:15px;line-height:1.5}
+button,input,select,textarea{font-family:inherit;font-size:15px;line-height:1.4}
+button{font-weight:600}
+label,.muted,.empty,.target-count,.template-row small{font-size:14px;line-height:1.45}
+.card-kicker,.eyebrow{font-size:12px;line-height:1.4}
+.card h2{font-size:20px;line-height:1.3}
+table{font-size:14px;line-height:1.35}
+th{font-size:14px;line-height:1.35}
+th,td{padding:7px 9px}
+.roster-grid-wrap{margin:8px 0;max-height:400px}
+.roster-grid{min-width:450px}
+.roster-grid th:first-child,.roster-grid td:first-child{width:88px}
+.roster-grid th,.roster-grid td{height:32px;padding:0}
+.roster-grid th{font-size:14px;padding:5px 8px}
+.roster-grid input[data-field]{font-size:15px;min-height:32px;padding:4px 7px}
+.roster-row-controls{min-height:32px;gap:3px}
+.roster-grid .roster-row-controls .roster-row-select{width:16px;height:16px}
+.roster-row-controls [data-row-number]{min-width:19px;font-size:14px}
+.roster-row-controls .roster-row-delete{min-width:26px;min-height:26px;font-size:18px}
+#roster-dialog .action-row{margin:6px 0!important;gap:6px!important}
+#roster-dialog .action-row button{font-size:14px;min-height:34px;padding:6px 10px}
+@media(max-width:740px){input,select,textarea{font-size:16px}.roster-grid input[data-field]{font-size:16px}.roster-grid th:first-child,.roster-grid td:first-child{width:90px}.roster-row-controls .roster-row-delete{min-width:32px;min-height:32px}.roster-grid th,.roster-grid td{height:36px}.roster-grid input[data-field],.roster-row-controls{min-height:36px}}
+
