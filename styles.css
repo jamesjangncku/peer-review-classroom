@@ -54,3 +54,8 @@ th,td{padding:7px 9px}
 .assessment-management{margin:12px 0;padding:10px 12px;border:1px solid #dbe4dd;border-radius:8px}.assessment-management summary{cursor:pointer;font-size:15px;font-weight:600;color:#24775d}.assessment-management .action-row{gap:6px;margin:8px 0}.assessment-management label{margin-top:8px}
 .assessment-management button:not(:disabled){background:#24775d;color:#fff;border:0;border-radius:6px;padding:8px 13px}.assessment-management button:disabled{background:#e1e8e2;color:#8b9990;border:0;border-radius:6px;padding:8px 13px;opacity:1;cursor:not-allowed}
 
+.teacher-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;margin:8px 0}
+.teacher-filters label{min-width:0;margin:0}
+.teacher-filters select{width:100%;min-width:0;text-overflow:ellipsis}
+@media(max-width:600px){.teacher-filters{grid-template-columns:minmax(0,1fr)}}
+
