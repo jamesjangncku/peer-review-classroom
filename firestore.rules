@@ -75,6 +75,9 @@ service cloud.firestore {
           && request.resource.data.updatedAt == request.time)
         || (resource.data.get('deleted',false) == false && resource.data.get('status','published') == 'published'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active']))
+        || (resource.data.get('deleted',false) == false
+          && request.resource.data.anonymous is bool
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['anonymous']))
         || (resource.data.get('deleted',false) == false && resource.data.get('status','published') == 'published'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['targets','targetUids','targetMembers','currentTargets','weeklyType','presentersUpdatedAt'])
           && request.resource.data.currentTargets is list && request.resource.data.targets is list
