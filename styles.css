@@ -248,6 +248,24 @@ th,td{padding:7px 9px}
 
 /* Shared student form in the classroom and teacher preview */
 .student-banner .professor-portrait{width:88px}
+.student-banner .professor-portrait.student-professor{
+  width:118px;border:0;border-radius:0;box-shadow:none;object-fit:contain
+}
+.student-theme .student-progress{
+  position:relative;padding-inline-start:38px;background:#e0f3d9
+}
+.student-theme .student-progress::before{
+  content:"";position:absolute;inset-inline-start:4px;inset-block-start:50%;translate:0 -50%;
+  width:30px;aspect-ratio:1;
+  background:url('./teacher-doodles.webp') center / 300% 100% no-repeat
+}
+.student-theme .student-card .target-top{
+  border-radius:10px;background:linear-gradient(105deg,#e9f7de,#fef3d8);padding:8px 12px
+}
+.student-theme .student-card .target-top h2{margin:2px 0}
+.student-theme .student-card .rating-row{background:#fffefa}
+.student-theme .student-card .stars button:not(.selected){background:#f5fbf7}
+.student-theme .student-card .stars button:not(.selected):hover{background:#e6f6e9}
 .student-banner .user-chip{display:inline-block;margin-top:4px;padding:2px 8px;background:#fffaf0;color:#164938;font-weight:650}
 .student-banner .user-chip:empty{display:none}
 .student-selectors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:8px 0}
@@ -279,7 +297,7 @@ th,td{padding:7px 9px}
 .student-card button.submit-review:not(:disabled){background:#167346;color:#fff}
 .student-card button.submit-review:not(:disabled):hover{background:#105e38}
 @media(max-width:600px){
-  .student-banner .professor-portrait{width:72px}
+  .student-banner .professor-portrait.student-professor{width:86px}
   .student-theme .top-right{gap:6px}
   .student-theme .top-right button{padding-inline:5px;font-size:.75rem}
   .student-theme .brand{font-size:.875rem;gap:5px}
