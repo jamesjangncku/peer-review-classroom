@@ -49,7 +49,10 @@
     <div class="draw-wheel-frame" aria-hidden="true">
       <div id="draw-wheel"></div>
     </div>
-    <button id="skip-draw-animation" class="quiet" type="button" hidden>直接看結果</button>
+    <div class="draw-wheel-controls">
+      <label><input id="draw-sound" type="checkbox" checked> 音效</label>
+      <button id="skip-draw-animation" class="quiet" type="button" hidden>直接看結果</button>
+    </div>
   </div>
   <div id="draw-results" aria-live="polite" aria-atomic="true" hidden>
     <h3 id="draw-result-title"></h3>

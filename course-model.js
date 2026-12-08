@@ -13,7 +13,7 @@ export function drawCandidates(course,students,mode) {
   }
   const profiles=new Map(students.map(student=>[student.id,student]));
   return members.map(uid=>profiles.get(uid)).filter(Boolean)
-    .map(student=>({id:student.id,label:student.studentId?`${student.name}（${student.studentId}）`:student.name}));
+    .map(student=>({id:student.id,label:student.name}));
 }
 
 export function drawWithoutReplacement(candidates,count,random=Math.random) {

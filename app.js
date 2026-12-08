@@ -650,13 +650,37 @@ $('#open-password-settings').onclick=()=>{cleanup();$('#change-password-form').r
 $('#skip-password-change').onclick=async()=>{const b=$('#skip-password-change');b.disabled=true;try{await setDoc(doc(db,'users',user.uid),{mustChangePassword:false},{merge:true});profile.mustChangePassword=false;$('#change-password-form').reset();$('#password-error').textContent='';stopAssignments?.();stopSubs?.();managementStops.splice(0).forEach(f=>f());courseStops.splice(0).forEach(f=>f());enterApp();toast('已保留原密碼。');}catch(e){$('#password-error').textContent='暫時無法進入，請稍後重試。';}finally{b.disabled=false;}};
 
 let drawSpin;
+let drawAudio;
+
+function playDrawSound(frequencies, spacing) {
+  if(!drawAudio||drawAudio.state==='closed') return;
+  const start=drawAudio.currentTime;
+  frequencies.forEach((frequency,index)=>{
+    const when=start+index*spacing;
+    const tone=drawAudio.createOscillator();
+    const volume=drawAudio.createGain();
+    tone.frequency.value=frequency;
+    volume.gain.setValueAtTime(0,when);
+    volume.gain.linearRampToValueAtTime(0.055,when+0.01);
+    volume.gain.exponentialRampToValueAtTime(0.001,when+0.09);
+    tone.connect(volume);
+    volume.connect(drawAudio.destination);
+    tone.start(when);
+    tone.stop(when+0.1);
+  });
+}
+
+function stopDrawAudio() {
+  drawAudio?.close().catch(()=>{});
+  drawAudio=undefined;
+}
 
 function updateDrawCandidates() {
   const mode=$('#draw-mode').value;
   const course=courses.find(c=>c.id===$('#draw-course').value&&!c.archived);
   const waiting=mode==='students'&&rosterStatus!=='ready';
   const candidates=waiting?[]:drawCandidates(course,students,mode);
-  renderDrawWheel(candidates.length || 8);
+  if(!drawSpin) renderDrawWheel(candidates);
   const count=$('#draw-count');
   const unit=mode==='groups'?'組':'人';
   $('#draw-count-label').textContent=mode==='groups'?'每次抽幾組':'每次抽幾人';
@@ -696,13 +720,26 @@ function drawWinnerItem(candidate) {
   return item;
 }
 
-function renderDrawWheel(sectorCount) {
+function renderDrawWheel(candidates) {
   const wheel=$('#draw-wheel');
+  const sectorCount=candidates.length||8;
   const sectorAngle=360/sectorCount;
-  const colors=['#24735e','#a3cab6','#438e76','#d9e9df'];
+  const colors=['#f4a6a0','#f8c47b','#f2df84','#b4dba3','#8ed8cb','#a3ccf4','#bdb5ed','#edb4d7'];
   wheel.style.background='conic-gradient('+Array.from({length:sectorCount},(_,index)=>
     colors[index%colors.length]+' '+(index*sectorAngle)+'deg '+((index+1)*sectorAngle)+'deg'
   ).join(',')+')';
+  wheel.classList.toggle('draw-wheel-dense',sectorCount>24);
+  wheel.replaceChildren(...candidates.map((candidate,index)=>{
+    const center=(index+0.5)*sectorAngle;
+    const radians=center*Math.PI/180;
+    const label=document.createElement('span');
+    label.className='draw-wheel-label';
+    label.textContent=candidate.label;
+    label.style.left=(50+32*Math.sin(radians))+'%';
+    label.style.top=(50-32*Math.cos(radians))+'%';
+    label.style.rotate=(center+(center>180?90:-90))+'deg';
+    return label;
+  }));
 }
 
 async function spinDrawWheel(spin, candidates, drawn) {
@@ -711,11 +748,12 @@ async function spinDrawWheel(spin, candidates, drawn) {
   const animate=window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches&&typeof wheel.animate==='function';
   $('#skip-draw-animation').hidden=!animate;
 
+  const sectorCenter=candidate=>(candidates.indexOf(candidate)+0.5)*sectorAngle;
   let angle=0;
   for(const [index,candidate] of drawn.entries()) {
     if(animate&&!spin.skipped) {
-      const sectorCenter=(candidates.indexOf(candidate)+0.5)*sectorAngle;
-      const nextAngle=(Math.floor(angle/360)+(index===0?4:2))*360-sectorCenter;
+      playDrawSound([330,370,415,370],0.065);
+      const nextAngle=(Math.floor(angle/360)+(index===0?4:2))*360-sectorCenter(candidate);
       spin.animation=wheel.animate(
         [{transform:'rotate('+angle+'deg)'},{transform:'rotate('+nextAngle+'deg)'}],
         {duration:index===0?1350:Math.min(650,2500/drawn.length),easing:'cubic-bezier(.12,.65,.22,1)',fill:'forwards'}
@@ -728,11 +766,14 @@ async function spinDrawWheel(spin, candidates, drawn) {
       spin.animation.cancel();
       angle=nextAngle;
     }
-    if(spin.skipped) {
+    if(spin.skipped||!animate) {
+      wheel.style.transform='rotate('+(-sectorCenter(drawn.at(-1)))+'deg)';
       $('#draw-winners').replaceChildren(...drawn.map(drawWinnerItem));
+      playDrawSound([523,659,784],0.09);
       break;
     }
     $('#draw-winners').append(drawWinnerItem(candidate));
+    playDrawSound([659,784],0.07);
   }
 }
 
@@ -750,8 +791,13 @@ $('#open-draw').onclick=()=>{
 };
 $('#close-draw').onclick=()=>$('#draw-dialog').close();
 $('#draw-dialog').addEventListener('close',()=>{
-  if(!$('#draw-dialog').open) clearDrawResults();
+  if($('#draw-dialog').open) return;
+  stopDrawAudio();
+  clearDrawResults();
 });
+$('#draw-sound').onchange=()=>{
+  if(!$('#draw-sound').checked) stopDrawAudio();
+};
 $('#skip-draw-animation').onclick=()=>{
   if(!drawSpin) return;
   drawSpin.skipped=true;
@@ -770,6 +816,14 @@ $('#draw-form').onsubmit=async event=>{
   if(!candidates.length||!event.currentTarget.reportValidity()) return;
   const drawn=drawWithoutReplacement(candidates,$('#draw-count').valueAsNumber);
   const unit=$('#draw-mode').value==='groups'?'組':'人';
+  if($('#draw-sound').checked&&typeof window.AudioContext==='function') {
+    try {
+      drawAudio??=new window.AudioContext();
+      drawAudio.resume().catch(()=>{});
+    } catch {
+      drawAudio=undefined;
+    }
+  }
   clearDrawResults();
   const spin={};
   drawSpin=spin;

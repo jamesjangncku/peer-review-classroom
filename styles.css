@@ -80,16 +80,25 @@ th,td{padding:7px 9px}
 .result-question-chart h3{margin:0 0 5px;font-size:1rem}
 
 #draw-wheel-stage{text-align:center;margin:12px 0}
-.draw-wheel-frame{position:relative;width:min(190px,68vw);margin:8px auto;aspect-ratio:1}
+.draw-wheel-frame{position:relative;width:min(320px,72vw);margin:8px auto;aspect-ratio:1}
 .draw-wheel-frame::before{
   content:"";position:absolute;z-index:1;left:50%;top:-5px;
   translate:-50% 0;border-inline:9px solid transparent;border-top:17px solid #183e33
 }
 #draw-wheel{
-  width:100%;height:100%;border-radius:50%;border:3px solid #24735e;
+  position:relative;width:100%;height:100%;border-radius:50%;border:3px solid #24735e;
   display:grid;place-items:center;background:#24735e
 }
 #draw-wheel::after{
   content:"";width:16%;aspect-ratio:1;border-radius:50%;
   background:#fff;border:3px solid #24735e
 }
+.draw-wheel-label{
+  position:absolute;width:30%;translate:-50% -50%;color:#182b24;
+  font-size:clamp(10px,3.2vw,14px);font-weight:700;line-height:1.1;
+  text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+.draw-wheel-dense .draw-wheel-label{font-size:clamp(8px,2.7vw,11px)}
+.draw-wheel-controls{display:flex;align-items:center;justify-content:center;gap:8px}
+.draw-wheel-controls label{display:flex;align-items:center;gap:5px;margin:0}
+.draw-wheel-controls input{width:auto;margin:0;accent-color:#24735e}
