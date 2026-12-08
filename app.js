@@ -653,21 +653,26 @@ let drawSpin;
 let drawAudio;
 
 function playDrawSound(frequencies, spacing) {
-  if(!drawAudio||drawAudio.state==='closed') return;
-  const start=drawAudio.currentTime;
-  frequencies.forEach((frequency,index)=>{
+  const audio=drawAudio;
+  if(!audio||audio.state==='closed') return;
+  const start=audio.currentTime;
+  const tones=frequencies.map((frequency,index)=>{
     const when=start+index*spacing;
-    const tone=drawAudio.createOscillator();
-    const volume=drawAudio.createGain();
+    const tone=audio.createOscillator();
+    const volume=audio.createGain();
     tone.frequency.value=frequency;
     volume.gain.setValueAtTime(0,when);
     volume.gain.linearRampToValueAtTime(0.055,when+0.01);
     volume.gain.exponentialRampToValueAtTime(0.001,when+0.09);
     tone.connect(volume);
-    volume.connect(drawAudio.destination);
+    volume.connect(audio.destination);
     tone.start(when);
     tone.stop(when+0.1);
+    return tone;
   });
+  return ()=>{
+    if(audio.state!=='closed') tones.forEach(tone=>tone.stop(audio.currentTime));
+  };
 }
 
 function stopDrawAudio() {
@@ -739,13 +744,19 @@ async function revealDrawResults(spin,candidates,drawn) {
       names.unshift(track.textContent);
       names.push(candidate.label);
       showDrawNames(names);
-      playDrawSound([330,370,415,370],0.065);
+      const duration=index===0?1350:Math.min(650,2500/drawn.length);
+      const tickCount=Math.max(1,Math.round(duration/125));
+      const tickSpacing=Math.max(0,duration/1000-0.1)/Math.max(1,tickCount-1);
+      const ticks=Array.from({length:tickCount},(_,tick)=>tick%2?415:330);
       spin.animation=track.animate(
         [{transform:'translateY(0)'},{transform:'translateY('+(-100*(names.length-1)/names.length)+'%)'}],
-        {duration:index===0?1350:Math.min(650,2500/drawn.length),easing:'cubic-bezier(.12,.65,.22,1)',fill:'forwards'}
+        {duration,easing:'cubic-bezier(.12,.65,.22,1)',fill:'forwards'}
       );
+      const stopTicks=playDrawSound(ticks,tickSpacing);
       try { await spin.animation.finished; } catch {
         if(!spin.skipped) return;
+      } finally {
+        stopTicks?.();
       }
       if(drawSpin!==spin||!$('#draw-dialog').open) return;
       spin.animation.cancel();
