@@ -649,6 +649,8 @@ for(const [prefix,container] of [['weekly','#weekly-options'],['presenter','#pre
 $('#open-password-settings').onclick=()=>{cleanup();$('#change-password-form').reset();$('#password-error').textContent='';show('password-view');};
 $('#skip-password-change').onclick=async()=>{const b=$('#skip-password-change');b.disabled=true;try{await setDoc(doc(db,'users',user.uid),{mustChangePassword:false},{merge:true});profile.mustChangePassword=false;$('#change-password-form').reset();$('#password-error').textContent='';stopAssignments?.();stopSubs?.();managementStops.splice(0).forEach(f=>f());courseStops.splice(0).forEach(f=>f());enterApp();toast('已保留原密碼。');}catch(e){$('#password-error').textContent='暫時無法進入，請稍後重試。';}finally{b.disabled=false;}};
 
+let drawSpin;
+
 function updateDrawCandidates() {
   const mode=$('#draw-mode').value;
   const course=courses.find(c=>c.id===$('#draw-course').value&&!c.archived);
@@ -658,7 +660,7 @@ function updateDrawCandidates() {
   const unit=mode==='groups'?'組':'人';
   $('#draw-count-label').textContent=mode==='groups'?'每次抽幾組':'每次抽幾人';
   count.max=String(candidates.length);
-  count.disabled=!candidates.length;
+  count.disabled=Boolean(drawSpin)||!candidates.length;
   $('#run-draw').disabled=count.disabled;
   $('#draw-candidate-status').textContent=!course?'請選擇課程。'
     :waiting?(rosterStatus==='failed'?'無法載入學生名冊。':'學生名冊載入中…')
@@ -677,8 +679,58 @@ function renderDrawCourses() {
 }
 
 function clearDrawResults() {
+  const previousSpin=drawSpin;
+  drawSpin=undefined;
+  previousSpin?.animation?.cancel();
+  $('#draw-course').disabled=$('#draw-mode').disabled=false;
+  $('#draw-wheel-stage').hidden=true;
+  $('#skip-draw-animation').hidden=true;
   $('#draw-results').hidden=true;
   $('#draw-winners').replaceChildren();
+}
+
+function drawWinnerItem(candidate) {
+  const item=document.createElement('li');
+  item.textContent=candidate.label;
+  return item;
+}
+
+async function spinDrawWheel(spin, candidates, drawn) {
+  const wheel=$('#draw-wheel');
+  const sectorAngle=360/candidates.length;
+  const colors=['#24735e','#a3cab6','#438e76','#d9e9df'];
+  wheel.style.background='conic-gradient('+candidates.map((_,index)=>
+    colors[index%colors.length]+' '+(index*sectorAngle)+'deg '+((index+1)*sectorAngle)+'deg'
+  ).join(',')+')';
+  wheel.style.transform='';
+  const animate=window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches&&typeof wheel.animate==='function';
+  $('#draw-wheel-stage').hidden=!animate;
+  $('#skip-draw-animation').hidden=!animate;
+
+  let angle=0;
+  for(const [index,candidate] of drawn.entries()) {
+    if(animate&&!spin.skipped) {
+      const sectorCenter=(candidates.indexOf(candidate)+0.5)*sectorAngle;
+      const nextAngle=(Math.floor(angle/360)+(index===0?4:2))*360-sectorCenter;
+      spin.animation=wheel.animate(
+        [{transform:'rotate('+angle+'deg)'},{transform:'rotate('+nextAngle+'deg)'}],
+        {duration:index===0?1350:Math.min(650,2500/drawn.length),easing:'cubic-bezier(.12,.65,.22,1)',fill:'forwards'}
+      );
+      try { await spin.animation.finished; } catch {
+        if(!spin.skipped) return;
+      }
+      if(drawSpin!==spin||!$('#draw-dialog').open) return;
+      wheel.style.transform='rotate('+nextAngle+'deg)';
+      spin.animation.cancel();
+      angle=nextAngle;
+    }
+    if(spin.skipped) {
+      $('#draw-winners').replaceChildren(...drawn.map(drawWinnerItem));
+      $('#draw-wheel-stage').hidden=true;
+      break;
+    }
+    $('#draw-winners').append(drawWinnerItem(candidate));
+  }
 }
 
 $('#open-draw').onclick=()=>{
@@ -693,25 +745,45 @@ $('#open-draw').onclick=()=>{
   $('#draw-dialog').showModal();
 };
 $('#close-draw').onclick=()=>$('#draw-dialog').close();
+$('#draw-dialog').addEventListener('close',()=>{
+  if(!$('#draw-dialog').open) clearDrawResults();
+});
+$('#skip-draw-animation').onclick=()=>{
+  if(!drawSpin) return;
+  drawSpin.skipped=true;
+  drawSpin.animation?.cancel();
+};
 $('#draw-mode').onchange=$('#draw-course').onchange=()=>{
   clearDrawResults();
   const candidates=updateDrawCandidates();
   const count=$('#draw-count');
   if(candidates.length&&count.valueAsNumber>candidates.length) count.value=String(candidates.length);
 };
-$('#draw-form').onsubmit=event=>{
+$('#draw-form').onsubmit=async event=>{
   event.preventDefault();
+  if(drawSpin) return;
   const candidates=updateDrawCandidates();
   if(!candidates.length||!event.currentTarget.reportValidity()) return;
   const drawn=drawWithoutReplacement(candidates,$('#draw-count').valueAsNumber);
   const unit=$('#draw-mode').value==='groups'?'組':'人';
+  clearDrawResults();
+  const spin={};
+  drawSpin=spin;
+  $('#draw-course').disabled=$('#draw-mode').disabled=true;
+  updateDrawCandidates();
   $('#draw-result-title').textContent='抽籤結果（'+drawn.length+' '+unit+'）';
   $('#draw-results').hidden=false;
-  $('#draw-winners').replaceChildren(...drawn.map(candidate=>{
-    const item=document.createElement('li');
-    item.textContent=candidate.label;
-    return item;
-  }));
+  try {
+    await spinDrawWheel(spin,candidates,drawn);
+  } finally {
+    if(drawSpin===spin) {
+      drawSpin=undefined;
+      $('#draw-course').disabled=$('#draw-mode').disabled=false;
+      updateDrawCandidates();
+      $('#skip-draw-animation').hidden=true;
+      if(spin.skipped&&$('#draw-dialog').open) $('#run-draw').focus();
+    }
+  }
 };
 
 $('#open-roster').onclick=()=>$('#roster-dialog').showModal();$('#close-roster').onclick=()=>$('#roster-dialog').close();
