@@ -1,6 +1,6 @@
 import { questionsFor, createQuestionEditor, validateQuestions, percentScore, resultRows, csvText } from './assessment-tools.js';
 import { createRosterGrid, validateRosterRows } from './roster-grid.js';
-import { rosterIds, assessmentDraft, reviewTargets, reviewProgress, weeklyPresenters, resultTargetsByType, drawCandidates, drawWithoutReplacement } from './course-model.js';
+import { rosterIds, assessmentDraft, reviewTargets, reviewProgress, weeklyPresenters, resultTargetsByType, drawCandidates, drawWithoutReplacement, attendanceDate, attendanceRows } from './course-model.js';
 import { loginEmail } from './login-identity.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, updatePassword } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
@@ -176,6 +176,8 @@ renderCopyOptions();
 if ($('#assessment-manager').open) renderAssessmentManager();
 if ($('#draw-dialog').open) renderDrawCourses();
 const a=choices.find(a=>a.id===sel.value);$('#preview-assignment').disabled=!a;$('#download-results').disabled=!a||(!demo&&(rosterStatus!=='ready'||reviewsStatus!=='ready'));$('#update-presenters').disabled=!a||a.status==='draft';
+$('#open-attendance').disabled=!a||a.status==='draft';
+if($('#attendance-dialog').open) renderAttendance();
 const course=courses.find(c=>c.id===selected);
 const progress=a&&course?reviewProgress(a,course,students,submissions):{rows:[],counted:[]};
 renderTeacherStats(a,progress);
@@ -504,6 +506,54 @@ function selectedAssessment(){
   if (!courseId) return;
   return assignmentRows.find(a=>!a.deleted&&a.courseId===courseId&&a.id===$('#assignment-select').value);
 }
+
+function renderAttendance() {
+  const assessment=selectedAssessment();
+  const course=courses.find(item=>item.id===assessment?.courseId);
+  const date=$('#attendance-date').value;
+  const summary=$('#attendance-summary');
+  const content=$('#attendance-content');
+  $('#attendance-context').textContent=course?`${course.name} · ${assessment.title}`:'';
+  content.replaceChildren();
+  if(!course||assessment.status==='draft') {
+    summary.textContent='請先選擇已發布的評量。';
+    return;
+  }
+  if(rosterStatus==='failed'||reviewsStatus==='failed') {
+    summary.textContent='無法讀取名冊或評分紀錄。';
+    return;
+  }
+  if(rosterStatus!=='ready'||reviewsStatus!=='ready') {
+    summary.textContent='正在載入名冊與評分紀錄…';
+    return;
+  }
+  if(!date) {
+    summary.textContent='請選擇點名日期。';
+    return;
+  }
+  const rows=attendanceRows(assessment,course,students,submissions,date);
+  if(!rows.length) {
+    summary.textContent='這份評量沒有學生名冊。';
+    return;
+  }
+  const present=rows.filter(row=>row.present).length;
+  summary.textContent=`出席 ${present} 人 · 未有評分紀錄 ${rows.length-present} 人`;
+  content.innerHTML=`<div class="attendance-table-wrap"><table class="attendance-table" aria-label="當日點名名單">
+    <thead><tr><th scope="col">姓名</th><th scope="col">學號</th><th scope="col">點名狀態</th></tr></thead>
+    <tbody>${rows.map(({student,present})=>`<tr>
+      <th scope="row">${esc(student?.name||'學生資料缺漏')}</th>
+      <td>${esc(student?.studentId||'—')}</td>
+      <td><span class="attendance-status ${present?'attendance-present':''}">${present?'出席':'未有評分紀錄'}</span></td>
+    </tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+$('#open-attendance').onclick=()=>{
+  $('#attendance-date').value=attendanceDate(Date.now());
+  renderAttendance();
+  $('#attendance-dialog').showModal();
+};
+$('#attendance-date').onchange=renderAttendance;
 
 let deletingAssessment=false;
 let restoringAssessment=false;

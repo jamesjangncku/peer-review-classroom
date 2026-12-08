@@ -130,7 +130,7 @@ th,td{padding:7px 9px}
 #teacher-overview>.teacher-filters>label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;color:var(--teacher-ink);font-weight:700}
 #teacher-overview>.teacher-filters select{margin:0;border-color:var(--teacher-border);background-color:#fff;color:var(--teacher-ink);min-block-size:40px}
 #teacher-overview>.teacher-filters select:disabled{background-color:#f0eff3;color:#686b80}
-#teacher-overview>.action-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 12px}
+#teacher-overview>.action-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 12px}
 .teacher-theme :is(#teacher-view,#draw-dialog) button.primary:not(:disabled){
   background:var(--teacher-indigo);border:1px solid var(--teacher-indigo);color:#fff;
   transition:background-color .18s
@@ -208,9 +208,19 @@ th,td{padding:7px 9px}
   #teacher-overview .page-heading{gap:0;padding-block:5px}
   #teacher-overview .teacher-shortcuts button{min-height:44px}
   #teacher-overview>.action-row button{min-height:44px;min-width:0;padding-inline:4px;font-size:.8125rem}
+  #teacher-overview>.action-row{grid-template-columns:repeat(2,minmax(0,1fr))}
   #teacher-overview .stats-grid{gap:5px}
   #teacher-overview .stat-card{padding:8px 6px;justify-content:center;text-align:center}
   #teacher-overview .stat-label{font-size:.8125rem}
   #teacher-overview .teacher-stat-icon{display:none}
   .review-progress-table :is(th,td){padding:5px 4px;font-size:.8125rem}
 }
+
+#attendance-dialog .attendance-date-label{max-width:14rem}
+#attendance-summary{font-weight:700;color:var(--teacher-ink)}
+.attendance-table-wrap{max-height:50vh;overflow:auto}
+.attendance-table{margin:0;overflow-wrap:anywhere}
+.attendance-table thead th{position:sticky;top:0;background:#eaebf5;color:#293655;font-weight:700}
+.attendance-table tbody th{color:#233253}
+.attendance-status{display:inline-block;padding:2px 8px;border-radius:8px;background:#edecf2;color:#424f70}
+.attendance-present{background:#dff3e8;color:#19583e;font-weight:700}

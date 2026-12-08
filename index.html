@@ -34,7 +34,19 @@
           <button id="update-presenters" type="button" class="quiet">選取報告者</button>
           <button id="preview-assignment" type="button" class="quiet">學生畫面預覽</button>
           <button id="open-results" type="button" class="quiet">評分結果圖表</button>
+          <button id="open-attendance" type="button" class="quiet" aria-haspopup="dialog" aria-controls="attendance-dialog" disabled>點名紀錄</button>
         </div>
+        <dialog id="attendance-dialog" class="preview-dialog" aria-labelledby="attendance-title">
+          <div class="section-head">
+            <h2 id="attendance-title">點名紀錄</h2>
+            <form method="dialog"><button class="icon-button" aria-label="關閉點名紀錄">×</button></form>
+          </div>
+          <p id="attendance-context" class="muted"></p>
+          <label class="attendance-date-label">點名日期<input id="attendance-date" type="date" required></label>
+          <p class="muted">以臺灣時間計算。有送出至少一份評分即列為出席，日期以該份評分首次送出為準。</p>
+          <p id="attendance-summary" class="muted" role="status"></p>
+          <div id="attendance-content"></div>
+        </dialog>
         <div class="stats-grid" id="stats"></div>
         <section class="card review-progress-card" aria-labelledby="review-progress-title">
           <h2 id="review-progress-title">評分進度</h2>

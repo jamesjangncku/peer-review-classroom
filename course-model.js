@@ -28,6 +28,28 @@ export function drawWithoutReplacement(candidates,count,random=Math.random) {
   return pool.slice(0,count);
 }
 
+const attendanceDateFormat=new Intl.DateTimeFormat('en',{
+  timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'
+});
+
+export function attendanceDate(value) {
+  if(value==null) return '';
+  const date=new Date(value?.toMillis?.()??value);
+  if(!Number.isFinite(date.getTime())) return '';
+  const parts=Object.fromEntries(attendanceDateFormat.formatToParts(date).map(({type,value})=>[type,value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+export function attendanceRows(assessment,course,students,submissions,date) {
+  const profiles=new Map(students.map(student=>[student.id,student]));
+  const submitted=new Set(submissions.filter(record=>
+    record.assignmentId===assessment.id&&attendanceDate(record.createdAt)===date
+  ).map(record=>record.evaluatorUid));
+  return [...new Set(assessment.evaluatorUids??course.memberUids??[])].map(uid=>({
+    student:profiles.get(uid),present:submitted.has(uid)
+  }));
+}
+
 export function assessmentDraft(course, students, values) {
   if (!course) throw Error('請先建立並選擇課程。');
   const members = course.memberUids.map(uid => students.find(s => s.id === uid)).filter(Boolean);
