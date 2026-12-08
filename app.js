@@ -484,6 +484,7 @@ function selectedAssessment(){
 }
 
 let deletingAssessment=false;
+let restoringAssessment=false;
 function managedAssessments() {
   const courseId=$('#manage-course').value;
   return assignmentRows.filter(a=>a.courseId===courseId && !a.deleted);
@@ -544,8 +545,8 @@ for(const dialog of document.querySelectorAll('dialog')) {
 }
 $('#preview-assignment').onclick=()=>{const a=selectedAssessment();if(a)openStudentPreview(a);};
 
-function renderTrash(){const deleted=assignmentRows.filter(a=>a.deleted);selectOptions($('#trash-select'),deleted,a=>[courses.find(c=>c.id===a.courseId)?.name||a.className,a.title].filter(Boolean).join(' · '),'選擇要還原的評量');$('#trash-count').textContent=`垃圾桶：${deleted.length} 個評量`;$('#restore-assignment').disabled=!$('#trash-select').value;}
-$('#trash-select').onchange=()=>{$('#restore-assignment').disabled=!$('#trash-select').value;};
+function renderTrash(){const deleted=assignmentRows.filter(a=>a.deleted);selectOptions($('#trash-select'),deleted,a=>[courses.find(c=>c.id===a.courseId)?.name||a.className,a.title].filter(Boolean).join(' · '),'選擇要還原的評量');$('#trash-count').textContent=`垃圾桶：${deleted.length} 個評量`;$('#restore-assignment').disabled=restoringAssessment||!$('#trash-select').value;}
+$('#trash-select').onchange=()=>{$('#restore-assignment-status').textContent='';$('#restore-assignment').disabled=restoringAssessment||!$('#trash-select').value;};
 $('#delete-assignment').onclick=async()=>{
   const assessment=managedAssessments().find(a=>a.id===$('#manage-assessment').value);
   if(!assessment || deletingAssessment) return;
@@ -569,7 +570,35 @@ $('#delete-assignment').onclick=async()=>{
     $('#delete-assignment').disabled=!managedAssessments().some(a=>a.id===$('#manage-assessment').value);
   }
 };
-$('#restore-assignment').onclick=async()=>{const a=assignmentRows.find(a=>a.id===$('#trash-select').value);if(!a?.deleted)return;try{await updateDoc(doc(db,'assignments',a.id),{deleted:false,active:a.status!=='draft'&&!!a.wasActive});toast('評量已還原，原成績保留。');}catch(e){toast('還原失敗：'+e.message);}};
+$('#restore-assignment').onclick=async()=>{
+  const assessment=assignmentRows.find(a=>a.id===$('#trash-select').value);
+  if(!assessment?.deleted||restoringAssessment) return;
+  const status=$('#restore-assignment-status');
+  const course=courses.find(c=>c.id===assessment.courseId);
+  if(!course||course.archived) {
+    status.textContent=course
+      ? '原課程已移除。請到「管理課程與名冊」還原課程，再回垃圾桶還原評量。'
+      : '目前找不到原課程，評量仍保留在垃圾桶。';
+    return;
+  }
+  status.textContent='';
+  restoringAssessment=true;
+  $('#restore-assignment').disabled=true;
+  try {
+    await updateDoc(doc(db,'assignments',assessment.id),{
+      deleted:false,active:assessment.status!=='draft'&&!!assessment.wasActive
+    });
+    pendingAssessmentSelection={courseId:assessment.courseId,id:assessment.id};
+    $('#trash-dialog').close();
+    renderTeacher();
+    toast('已還原「'+assessment.title+'」。');
+  } catch(e) {
+    status.textContent='還原失敗：'+e.message;
+  } finally {
+    restoringAssessment=false;
+    $('#restore-assignment').disabled=!$('#trash-select').value;
+  }
+};
 
 function renderPresenters(selected=[]){const c=courses.find(c=>c.id===$('#a-course').value),type=$('#a-presenter-type').value,options=type==='groups'?[...new Set(Object.values(c?.groupByUid||{}).filter(Boolean))].map(g=>({id:g,label:'第'+g+'組'})):(c?.memberUids||[]).map(uid=>({id:uid,label:students.find(s=>s.id===uid)?.name+'（'+(students.find(s=>s.id===uid)?.studentId||'')+'）'}));$('#presenter-options').innerHTML=type==='all'?'<p>全班輪流報告，沿用全員／跨組互評。</p>':options.map(o=>`<label class="presenter-option"><input type="checkbox" value="${esc(o.id)}" ${selected.includes(o.id)?'checked':''}>${esc(o.label)}</label>`).join('');}
 $('#a-course').onchange=()=>{renderPresenters();syncAssessmentSave();};$('#a-presenter-type').onchange=()=>renderPresenters();
@@ -636,10 +665,8 @@ $('#open-results').onclick=()=>{
 $('#back-results').onclick=()=>{$('#results-page').classList.add('hidden');$('#teacher-overview').classList.remove('hidden');window.scrollTo(0,0);};
 
 
-$('#trash-count').onclick=()=>$('#trash-dialog').showModal();
+$('#trash-count').onclick=()=>{$('#restore-assignment-status').textContent='';$('#trash-dialog').showModal();};
 $('#close-trash').onclick=()=>$('#trash-dialog').close();
 $('#archived-course').onchange=()=>{$('#restore-course').disabled=!$('#archived-course').value;};
 $('#archive-course').onclick=async()=>{const c=courses.find(x=>x.id===$('#roster-course').value&&!x.archived);if(!c){toast('請先選擇課程。');return;}if(!confirm('移除課程「'+c.name+'」？學生將無法看到課程與評量；名冊及成績保留，可從已移除課程還原。'))return;const b=$('#archive-course');b.disabled=true;try{await runTransaction(db,async tx=>{const ref=doc(db,'courses',c.id),snap=await tx.get(ref);if(!snap.exists()||snap.data().archived)throw Error('課程已移除或不存在。');const data=snap.data();tx.update(ref,{archived:true,archivedMembers:data.memberUids,memberUids:[]});});toast('課程已移除，可隨時還原。');}catch(e){toast('移除失敗：'+e.message);}finally{b.disabled=false;}};
 $('#restore-course').onclick=async()=>{const id=$('#archived-course').value;if(!id)return;const b=$('#restore-course');b.disabled=true;try{await runTransaction(db,async tx=>{const ref=doc(db,'courses',id),snap=await tx.get(ref);if(!snap.exists()||!snap.data().archived||!Array.isArray(snap.data().archivedMembers))throw Error('找不到可還原的課程名冊。');tx.update(ref,{archived:false,memberUids:snap.data().archivedMembers,archivedMembers:[]});});toast('課程已還原。');}catch(e){toast('還原失敗：'+e.message);}finally{b.disabled=!$('#archived-course').value;}};
-
-
