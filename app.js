@@ -680,7 +680,6 @@ function updateDrawCandidates() {
   const course=courses.find(c=>c.id===$('#draw-course').value&&!c.archived);
   const waiting=mode==='students'&&rosterStatus!=='ready';
   const candidates=waiting?[]:drawCandidates(course,students,mode);
-  if(!drawSpin) renderDrawWheel(candidates);
   const count=$('#draw-count');
   const unit=mode==='groups'?'組':'人';
   $('#draw-count-label').textContent=mode==='groups'?'每次抽幾組':'每次抽幾人';
@@ -708,7 +707,7 @@ function clearDrawResults() {
   drawSpin=undefined;
   previousSpin?.animation?.cancel();
   $('#draw-course').disabled=$('#draw-mode').disabled=false;
-  $('#draw-wheel').style.transform='';
+  showDrawNames(['等待抽籤']);
   $('#skip-draw-animation').hidden=true;
   $('#draw-results').hidden=true;
   $('#draw-winners').replaceChildren();
@@ -720,58 +719,44 @@ function drawWinnerItem(candidate) {
   return item;
 }
 
-function renderDrawWheel(candidates) {
-  const wheel=$('#draw-wheel');
-  const sectorCount=candidates.length||8;
-  const sectorAngle=360/sectorCount;
-  const colors=['#f4a6a0','#f8c47b','#f2df84','#b4dba3','#8ed8cb','#a3ccf4','#bdb5ed','#edb4d7'];
-  wheel.style.background='conic-gradient('+Array.from({length:sectorCount},(_,index)=>
-    colors[index%colors.length]+' '+(index*sectorAngle)+'deg '+((index+1)*sectorAngle)+'deg'
-  ).join(',')+')';
-  wheel.classList.toggle('draw-wheel-dense',sectorCount>24);
-  wheel.replaceChildren(...candidates.map((candidate,index)=>{
-    const center=(index+0.5)*sectorAngle;
-    const radians=center*Math.PI/180;
-    const label=document.createElement('span');
-    label.className='draw-wheel-label';
-    label.textContent=candidate.label;
-    label.style.left=(50+32*Math.sin(radians))+'%';
-    label.style.top=(50-32*Math.cos(radians))+'%';
-    label.style.rotate=(center+(center>180?90:-90))+'deg';
-    return label;
+function showDrawNames(names) {
+  $('#draw-reel-track').replaceChildren(...names.map(name=>{
+    const row=document.createElement('div');
+    row.textContent=name;
+    return row;
   }));
 }
 
-async function spinDrawWheel(spin, candidates, drawn) {
-  const wheel=$('#draw-wheel');
-  const sectorAngle=360/candidates.length;
-  const animate=window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches&&typeof wheel.animate==='function';
+async function revealDrawResults(spin,candidates,drawn) {
+  const track=$('#draw-reel-track');
+  const animate=window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches&&typeof track.animate==='function';
   $('#skip-draw-animation').hidden=!animate;
 
-  const sectorCenter=candidate=>(candidates.indexOf(candidate)+0.5)*sectorAngle;
-  let angle=0;
   for(const [index,candidate] of drawn.entries()) {
     if(animate&&!spin.skipped) {
+      const steps=index===0?12:6;
+      const names=Array.from({length:steps},(_,step)=>candidates[(index+step)%candidates.length].label);
+      names.unshift(track.textContent);
+      names.push(candidate.label);
+      showDrawNames(names);
       playDrawSound([330,370,415,370],0.065);
-      const nextAngle=(Math.floor(angle/360)+(index===0?4:2))*360-sectorCenter(candidate);
-      spin.animation=wheel.animate(
-        [{transform:'rotate('+angle+'deg)'},{transform:'rotate('+nextAngle+'deg)'}],
+      spin.animation=track.animate(
+        [{transform:'translateY(0)'},{transform:'translateY('+(-100*(names.length-1)/names.length)+'%)'}],
         {duration:index===0?1350:Math.min(650,2500/drawn.length),easing:'cubic-bezier(.12,.65,.22,1)',fill:'forwards'}
       );
       try { await spin.animation.finished; } catch {
         if(!spin.skipped) return;
       }
       if(drawSpin!==spin||!$('#draw-dialog').open) return;
-      wheel.style.transform='rotate('+nextAngle+'deg)';
       spin.animation.cancel();
-      angle=nextAngle;
     }
     if(spin.skipped||!animate) {
-      wheel.style.transform='rotate('+(-sectorCenter(drawn.at(-1)))+'deg)';
+      showDrawNames([drawn.at(-1).label]);
       $('#draw-winners').replaceChildren(...drawn.map(drawWinnerItem));
       playDrawSound([523,659,784],0.09);
       break;
     }
+    showDrawNames([candidate.label]);
     $('#draw-winners').append(drawWinnerItem(candidate));
     playDrawSound([659,784],0.07);
   }
@@ -786,7 +771,6 @@ $('#open-draw').onclick=()=>{
   $('#draw-course').value=liveCourses.some(course=>course.id===selected)?selected
     :liveCourses.length===1?liveCourses[0].id:'';
   updateDrawCandidates();
-  $('#draw-wheel-stage').hidden=false;
   $('#draw-dialog').showModal();
 };
 $('#close-draw').onclick=()=>$('#draw-dialog').close();
@@ -832,7 +816,7 @@ $('#draw-form').onsubmit=async event=>{
   $('#draw-result-title').textContent='抽籤結果（'+drawn.length+' '+unit+'）';
   $('#draw-results').hidden=false;
   try {
-    await spinDrawWheel(spin,candidates,drawn);
+    await revealDrawResults(spin,candidates,drawn);
   } finally {
     if(drawSpin===spin) {
       drawSpin=undefined;
