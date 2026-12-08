@@ -15,17 +15,30 @@
       </section>
       <section id="password-view" class="hidden"><form id="change-password-form" class="card login-card"><h2>設定你的密碼</h2><p>可自行設定新密碼（至少12字元），也可選擇暫不修改，繼續使用原密碼。</p><label>新密碼<input id="new-password" type="password" minlength="12" autocomplete="new-password" required></label><label>再次輸入新密碼<input id="confirm-password" type="password" minlength="12" autocomplete="new-password" required></label><button type="submit" class="primary full">儲存密碼並進入課堂</button><button id="skip-password-change" type="button" class="quiet full">暫不修改，進入課堂</button><p id="password-error" class="error" role="alert"></p></form></section>
       <section id="student-view" class="hidden">
-        <div class="page-heading"><div><div class="eyebrow">STUDENT WORKSPACE</div><h1>同儕互評</h1><p class="muted">仔細觀察，給出具體而友善的回饋。</p></div><span id="student-name" class="user-chip"></span></div><label>選擇課程<select id="student-course"></select></label><div id="student-content"></div>
+        <div class="classroom-banner student-banner">
+          <div><h1>同儕互評</h1><span id="student-name" class="user-chip"></span></div>
+          <img class="professor-portrait" src="./professor-portrait.webp" alt="" width="640" height="480" decoding="async">
+        </div>
+        <div class="student-selectors">
+          <label>課程<select id="student-course"></select></label>
+          <label>活動<select id="student-activity" disabled></select></label>
+        </div>
+        <div id="student-content"></div>
       </section>
       <section id="teacher-view" class="hidden">
         <div id="teacher-overview">
-          <div class="page-heading"><h1>評量總覽</h1><span class="teacher-doodle doodle-notebook" aria-hidden="true"></span></div>
+          <div class="classroom-banner teacher-banner">
+            <div class="banner-heading">
+              <h1>評量總覽</h1>
+              <img class="professor-portrait" src="./professor-portrait.webp" alt="" width="640" height="480" decoding="async">
+            </div>
           <div class="teacher-shortcuts">
             <button id="new-assignment" class="quiet" type="button" aria-haspopup="dialog" aria-controls="assignment-dialog">＋ 建立評量</button>
             <button id="open-roster" type="button" class="quiet" aria-haspopup="dialog" aria-controls="roster-dialog">管理課程與名冊</button>
             <button id="open-assessment-manager" class="quiet" type="button" aria-haspopup="dialog" aria-controls="assessment-manager">管理評量</button>
             <button id="open-draw" type="button" class="quiet" aria-haspopup="dialog" aria-controls="draw-dialog">抽籤</button>
             <button id="trash-count" type="button" class="quiet" aria-haspopup="dialog" aria-controls="trash-dialog">垃圾桶</button>
+          </div>
           </div>
         <dialog id="roster-dialog" class="preview-dialog"><div class="section-head"><h2>課程與名冊</h2><button id="close-roster" type="button" class="icon-button" aria-label="關閉課程名冊">×</button></div><form id="new-course-form" class="inline-form"><label>新課程名稱<input id="new-course-name" required maxlength="80" placeholder="例：116專題討論"></label><button class="primary">新增課程</button></form><form id="roster-form"><label>管理課程<select id="roster-course"></select></label><label>課程名稱<input id="course-name" required maxlength="80"></label><div class="action-row"><button id="archive-course" type="button" class="quiet">移除課程</button></div><details><summary>已移除的課程（可還原）</summary><label>選擇課程<select id="archived-course" aria-label="已移除課程"></select></label><button id="restore-course" type="button" class="quiet">還原課程</button></details><p id="roster-grid-help" class="muted">從 Excel 複製「學號、姓名」兩欄，點第一個學號格後貼上。也可複製第三欄「組別」。可包含標題列，也可逐格輸入；可使用表格上方的全選、整批編輯及刪除選取列功能；儲存後生效。 <small>名冊版本 20261204-2</small></p><div class="roster-grid-wrap"><table class="roster-grid" aria-label="課程名冊編輯網格" aria-describedby="roster-grid-help"><thead><tr><th scope="col">列</th><th scope="col">學號</th><th scope="col">姓名</th><th scope="col">組別（選填）</th></tr></thead><tbody id="roster-grid-body"></tbody></table></div><button id="add-roster-rows" type="button" class="quiet">＋ 增加10列</button><p class="muted">同一學號可加入多門課，不必重新建立帳號或設定密碼。移除學號後即退出本課程；已發布評量保留原受評名單。組別只屬於本課程；空白表示未分組。新增或修改組別只影響之後建立的評量。新學生帳號需先由管理者建立。</p><p id="roster-error" class="error" role="alert"></p><button class="primary">儲存課程與名冊</button><span id="roster-count" class="muted"></span></form><details><summary>查看名冊</summary><div class="table-wrap"><table><thead><tr><th>學號</th><th>姓名</th></tr></thead><tbody id="roster-table"></tbody></table></div></details></dialog>
         

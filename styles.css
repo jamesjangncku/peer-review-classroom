@@ -96,33 +96,36 @@ th,td{padding:7px 9px}
 .draw-reel-controls input{width:auto;margin:0;accent-color:#24735e}
 
 /* Teacher dashboard */
-.teacher-theme {
-  --teacher-ink:#172449;
-  --teacher-indigo:#3537a5;
-  --teacher-plum:#762366;
-  --teacher-border:#c6cadd;
+:is(.teacher-theme,.student-theme) {
+  --teacher-ink:#164938;
+  --teacher-accent:#126249;
+  --teacher-plum:#623a79;
+  --teacher-border:#bed2bf;
   --teacher-header:64px;
+  --classroom-gradient:linear-gradient(110deg,#9ce2ef 0%,#b9ecd6 52%,#fff0b8 100%);
   min-height:100vh;
   color:var(--teacher-ink);
-  background:linear-gradient(105deg,#dfe2fc,#fce6de) top/100% var(--teacher-header) no-repeat,#f9f7f5;
+  background:linear-gradient(#effaf0,#fcf8eb);
 }
 .teacher-role{display:none}
 .teacher-theme .teacher-role{display:inline;font-size:.875rem;font-weight:700;white-space:nowrap}
-.teacher-theme .topbar{height:var(--teacher-header);border-bottom-color:#dad8e6}
-.teacher-theme .brand{font-size:1.0625rem;letter-spacing:0}
-.teacher-theme .brand-mark{background:var(--teacher-indigo)}
+:is(.teacher-theme,.student-theme) .topbar{height:var(--teacher-header);border-bottom-color:#c9ddcb}
+:is(.teacher-theme,.student-theme) .brand{font-size:1.0625rem;letter-spacing:0}
+:is(.teacher-theme,.student-theme) .brand-mark{background:var(--teacher-accent)}
 .teacher-theme .top-right{gap:10px}
 .teacher-theme .connection{color:#374464}
-#teacher-overview .page-heading{justify-content:flex-start;align-items:center;gap:10px;padding:10px 0 7px}
-#teacher-overview .page-heading h1{font-size:clamp(1.65rem,1.2rem + 1.5vw,2.35rem);padding-inline-start:12px;border-inline-start:5px solid var(--teacher-indigo);letter-spacing:0}
+.classroom-banner{background:var(--classroom-gradient);border:1px solid #c1e1c1;border-radius:18px;padding:10px 14px;margin:12px 0}
+.classroom-banner h1{font-size:clamp(1.55rem,1.12rem + 1.6vw,2.35rem);margin:0;line-height:1.2;text-wrap:balance}
+.banner-heading,.student-banner{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.professor-portrait{height:auto;aspect-ratio:4 / 3;object-fit:cover;max-width:100%;border:2px solid #fff9e6;border-radius:12px;box-shadow:0 4px 12px #38533c25}
+.teacher-banner .professor-portrait{width:176px}
 .teacher-doodle{
   display:inline-block;flex:none;inline-size:var(--doodle-size,64px);aspect-ratio:1;
   background-image:url('./teacher-doodles.webp');background-repeat:no-repeat;background-size:300% 100%
 }
-.doodle-notebook{background-position:left center;--doodle-size:74px}
 .doodle-plane{background-position:center;--doodle-size:62px}
 .doodle-ticket{background-position:right center;--doodle-size:54px}
-#teacher-overview .teacher-shortcuts{gap:8px;margin-bottom:12px}
+#teacher-overview .teacher-shortcuts{gap:8px;margin:8px 0 0;padding:8px;border-radius:12px;background:#ffffffdc}
 @media(min-width:761px){
   #teacher-overview .teacher-shortcuts>button{flex:1 1 auto}
 }
@@ -132,25 +135,25 @@ th,td{padding:7px 9px}
 #teacher-overview>.teacher-filters select:disabled{background-color:#f0eff3;color:#686b80}
 #teacher-overview>.action-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 12px}
 .teacher-theme :is(#teacher-view,#draw-dialog) button.primary:not(:disabled){
-  background:var(--teacher-indigo);border:1px solid var(--teacher-indigo);color:#fff;
+  background:var(--teacher-accent);border:1px solid var(--teacher-accent);color:#fff;
   transition:background-color .18s
 }
-.teacher-theme :is(#teacher-view,#draw-dialog) button.primary:not(:disabled):hover{background:#292b85}
+.teacher-theme :is(#teacher-view,#draw-dialog) button.primary:not(:disabled):hover{background:#0e513c}
 .teacher-theme :is(#teacher-view,#draw-dialog) button.quiet:not(:disabled){
-  background:#fff;color:var(--teacher-ink);border:1px solid #929bb5;border-radius:6px
+  background:#fff;color:var(--teacher-ink);border:1px solid #93b6a3;border-radius:8px
 }
-.teacher-theme :is(#teacher-view,#draw-dialog) button.quiet:not(:disabled):hover{background:#efeffb}
+.teacher-theme :is(#teacher-view,#draw-dialog) button.quiet:not(:disabled):hover{background:#ecf7ef}
 .teacher-theme :is(#teacher-view,#draw-dialog) button:is(.primary,.quiet):disabled{
   background:#edecf2;color:#666a80;border:1px solid #e3e2eb;opacity:1;cursor:not-allowed
 }
 .teacher-theme :is(#teacher-view,#draw-dialog) button.draw-action:not(:disabled){
   background:var(--teacher-plum);border-color:var(--teacher-plum)
 }
-.teacher-theme :is(#teacher-view,#draw-dialog) button.draw-action:not(:disabled):hover{background:#611952}
+.teacher-theme :is(#teacher-view,#draw-dialog) button.draw-action:not(:disabled):hover{background:#4d2d5e}
 .teacher-theme #teacher-view .teacher-shortcuts button.quiet:not(:disabled),
 .teacher-theme #teacher-view .teacher-shortcuts button.quiet:not(:disabled):hover{
   background:var(--shortcut-background,#fff);
-  border-color:var(--shortcut-background,#929bb5);
+  border-color:var(--shortcut-background,#93b6a3);
   color:var(--shortcut-foreground,var(--teacher-ink))
 }
 .teacher-shortcuts #open-draw{--shortcut-accent:var(--teacher-plum)}
@@ -160,18 +163,18 @@ th,td{padding:7px 9px}
 .teacher-theme:has(#assessment-manager[open]) #open-assessment-manager,
 .teacher-theme:has(#draw-dialog[open]) #open-draw,
 .teacher-theme:has(#trash-dialog[open]) #trash-count{
-  --shortcut-background:var(--shortcut-accent,var(--teacher-indigo));
+  --shortcut-background:var(--shortcut-accent,var(--teacher-accent));
   --shortcut-foreground:#fff
 }
-.teacher-theme :is(button,select):focus-visible{outline:2px solid var(--teacher-indigo);outline-offset:2px}
+.teacher-theme :is(button,select):focus-visible{outline:2px solid var(--teacher-accent);outline-offset:2px}
 #teacher-overview .stats-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
 #teacher-overview .stat-card{
   display:flex;align-items:center;gap:10px;position:relative;
   min-width:0;padding:10px 12px;border:0;border-radius:10px;color:var(--teacher-ink)
 }
-.stat-received{background:#dff3e8;--stat-icon:#19714b}
-.stat-complete{background:#e5e5fb;--stat-icon:#3d41a3}
-.stat-incomplete{background:#fbe5e4;--stat-icon:#a53946}
+.stat-received{background:#e4f5d9;--stat-icon:#19714b}
+.stat-complete{background:#e0f1ff;--stat-icon:#2169a9}
+.stat-incomplete{background:#fff0d8;--stat-icon:#9b4807}
 .teacher-stat-icon{
   display:grid;place-items:center;flex:none;width:1.95rem;aspect-ratio:1;
   border-radius:50%;color:#fff;background:var(--stat-icon);font-size:1.15rem;font-weight:800
@@ -183,7 +186,7 @@ th,td{padding:7px 9px}
 .review-progress-card h2{margin:1px 0 6px;color:var(--teacher-ink)}
 .review-progress-card #review-progress-summary:empty{display:none}
 .review-progress-card .muted{color:#424f70}
-.review-progress-table th{color:#293655;background:#eaebf5;border-bottom-color:#d9dcec;font-weight:700}
+.review-progress-table th{color:#204a3e;background:#e6f1e4;border-bottom-color:#d5e3d4;font-weight:700}
 .review-progress-table td{color:#233253}
 .review-progress-table td:first-child{min-width:0}
 .review-progress-table .review-count{display:inline-block;padding:2px 8px;border-radius:99px;background:#fbeae8;color:#7b2432;font-weight:700;white-space:nowrap}
@@ -198,14 +201,15 @@ th,td{padding:7px 9px}
   #teacher-overview .stat-card .doodle-plane{display:none}
 }
 @media(max-width:600px){
-  .teacher-theme{--teacher-header:60px}
+  :is(.teacher-theme,.student-theme){--teacher-header:60px}
   .teacher-theme .top-right{gap:5px;min-width:0;flex-wrap:wrap;justify-content:flex-end}
   .teacher-theme .top-right button{padding-inline:5px;font-size:.75rem}
   .teacher-theme .brand{font-size:.875rem;gap:5px}
   .teacher-theme .brand-mark{width:28px;height:28px}
   .teacher-theme .teacher-role{display:none}
   .teacher-theme .connection{font-size:.6875rem;gap:3px;white-space:nowrap}
-  #teacher-overview .page-heading{gap:0;padding-block:5px}
+  .teacher-banner .professor-portrait{width:92px}
+  .classroom-banner{margin:8px 0;padding:8px 10px;border-radius:12px}
   #teacher-overview .teacher-shortcuts button{min-height:44px}
   #teacher-overview>.action-row button{min-height:44px;min-width:0;padding-inline:4px;font-size:.8125rem}
   #teacher-overview>.action-row{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -224,3 +228,45 @@ th,td{padding:7px 9px}
 .attendance-table tbody th{color:#233253}
 .attendance-status{display:inline-block;padding:2px 8px;border-radius:8px;background:#edecf2;color:#424f70}
 .attendance-present{background:#dff3e8;color:#19583e;font-weight:700}
+
+/* Shared student form in the classroom and teacher preview */
+.student-banner .professor-portrait{width:88px}
+.student-banner .user-chip{display:inline-block;margin-top:4px;padding:2px 8px;background:#fffaf0;color:#164938;font-weight:650}
+.student-banner .user-chip:empty{display:none}
+.student-selectors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:8px 0}
+.student-selectors>label{margin:0;min-width:0}
+.student-selectors select,.student-target-picker select{min-height:44px;background:#fff;border-color:#9bbb9f;color:#164938}
+.student-theme .student-target-picker,.student-card{
+  background:#fffcf2;border:1px solid #d1dec8;border-radius:13px;box-shadow:0 3px 12px #264b2610
+}
+.student-theme .student-target-picker{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 12px}
+.student-target-picker label{flex:1 1 200px;max-width:none;min-width:0;margin:0}
+.student-progress{margin:0;border-radius:18px;padding:4px 10px;background:#dff3d7;color:#17523b;font-weight:700;white-space:nowrap}
+.student-theme .student-card .card-kicker{display:none}
+.student-card .target-top{gap:8px}
+.student-card .target-tag{background:#e6f3df;color:#1c503c;white-space:nowrap}
+.student-card .rating-row{
+  grid-template-columns:minmax(0,1fr);gap:7px;
+  margin-top:10px;padding:9px 10px;border:1px solid #dbe5d4;border-radius:10px;background:#fffefa
+}
+.student-card .stars{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:5px}
+.student-card .stars button{
+  width:100%;height:auto;min-height:44px;border:1px solid #9cb5a3;
+  border-radius:8px;background:#fff;color:#224b3e;font-size:1rem
+}
+.student-card .stars button.selected{background:#167346;border-color:#167346;color:#fff}
+.student-card :is(button,textarea,input):focus-visible,.student-selectors select:focus-visible,.student-target-picker select:focus-visible{
+  outline:2px solid #19754f;outline-offset:2px
+}
+.student-card textarea{background:#fff;border-color:#9bbb9f}
+.student-card button.submit-review:not(:disabled){background:#167346;color:#fff}
+.student-card button.submit-review:not(:disabled):hover{background:#105e38}
+@media(max-width:600px){
+  .student-banner .professor-portrait{width:72px}
+  .student-theme .top-right{gap:6px}
+  .student-theme .top-right button{padding-inline:5px;font-size:.75rem}
+  .student-theme .brand{font-size:.875rem;gap:5px}
+  .student-theme .brand-mark{width:28px;height:28px}
+  .student-theme .connection{font-size:.6875rem;gap:3px;white-space:nowrap}
+  .student-theme .student-target-picker{gap:5px}
+}
