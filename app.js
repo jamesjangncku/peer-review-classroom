@@ -656,6 +656,7 @@ function updateDrawCandidates() {
   const course=courses.find(c=>c.id===$('#draw-course').value&&!c.archived);
   const waiting=mode==='students'&&rosterStatus!=='ready';
   const candidates=waiting?[]:drawCandidates(course,students,mode);
+  renderDrawWheel(candidates.length || 8);
   const count=$('#draw-count');
   const unit=mode==='groups'?'組':'人';
   $('#draw-count-label').textContent=mode==='groups'?'每次抽幾組':'每次抽幾人';
@@ -683,7 +684,7 @@ function clearDrawResults() {
   drawSpin=undefined;
   previousSpin?.animation?.cancel();
   $('#draw-course').disabled=$('#draw-mode').disabled=false;
-  $('#draw-wheel-stage').hidden=true;
+  $('#draw-wheel').style.transform='';
   $('#skip-draw-animation').hidden=true;
   $('#draw-results').hidden=true;
   $('#draw-winners').replaceChildren();
@@ -695,16 +696,19 @@ function drawWinnerItem(candidate) {
   return item;
 }
 
+function renderDrawWheel(sectorCount) {
+  const wheel=$('#draw-wheel');
+  const sectorAngle=360/sectorCount;
+  const colors=['#24735e','#a3cab6','#438e76','#d9e9df'];
+  wheel.style.background='conic-gradient('+Array.from({length:sectorCount},(_,index)=>
+    colors[index%colors.length]+' '+(index*sectorAngle)+'deg '+((index+1)*sectorAngle)+'deg'
+  ).join(',')+')';
+}
+
 async function spinDrawWheel(spin, candidates, drawn) {
   const wheel=$('#draw-wheel');
   const sectorAngle=360/candidates.length;
-  const colors=['#24735e','#a3cab6','#438e76','#d9e9df'];
-  wheel.style.background='conic-gradient('+candidates.map((_,index)=>
-    colors[index%colors.length]+' '+(index*sectorAngle)+'deg '+((index+1)*sectorAngle)+'deg'
-  ).join(',')+')';
-  wheel.style.transform='';
   const animate=window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches&&typeof wheel.animate==='function';
-  $('#draw-wheel-stage').hidden=!animate;
   $('#skip-draw-animation').hidden=!animate;
 
   let angle=0;
@@ -726,7 +730,6 @@ async function spinDrawWheel(spin, candidates, drawn) {
     }
     if(spin.skipped) {
       $('#draw-winners').replaceChildren(...drawn.map(drawWinnerItem));
-      $('#draw-wheel-stage').hidden=true;
       break;
     }
     $('#draw-winners').append(drawWinnerItem(candidate));
@@ -742,6 +745,7 @@ $('#open-draw').onclick=()=>{
   $('#draw-course').value=liveCourses.some(course=>course.id===selected)?selected
     :liveCourses.length===1?liveCourses[0].id:'';
   updateDrawCandidates();
+  $('#draw-wheel-stage').hidden=false;
   $('#draw-dialog').showModal();
 };
 $('#close-draw').onclick=()=>$('#draw-dialog').close();
