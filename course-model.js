@@ -2,6 +2,32 @@ import { questionsFor, validateQuestions } from './assessment-tools.js';
 export function rosterIds(text) {
   return [...new Set(text.toUpperCase().split(/[\s,，;；]+/).filter(Boolean))];
 }
+
+export function drawCandidates(course,students,mode) {
+  if(!course || course.archived) return [];
+  const members=[...new Set(course.memberUids||[])];
+  if(mode==='groups') {
+    const groups=new Set(members.map(uid=>course.groupByUid?.[uid]?.trim()).filter(Boolean));
+    return [...groups].sort((a,b)=>a.localeCompare(b,'zh-Hant',{numeric:true}))
+      .map(id=>({id,label:'第'+id+'組'}));
+  }
+  const profiles=new Map(students.map(student=>[student.id,student]));
+  return members.map(uid=>profiles.get(uid)).filter(Boolean)
+    .map(student=>({id:student.id,label:student.studentId?`${student.name}（${student.studentId}）`:student.name}));
+}
+
+export function drawWithoutReplacement(candidates,count,random=Math.random) {
+  if(!Number.isInteger(count) || count<1 || count>candidates.length) {
+    throw new RangeError('抽籤數量超出候選範圍。');
+  }
+  const pool=[...candidates];
+  for(let i=0;i<count;i++) {
+    const pick=i+Math.floor(random()*(pool.length-i));
+    [pool[i],pool[pick]]=[pool[pick],pool[i]];
+  }
+  return pool.slice(0,count);
+}
+
 export function assessmentDraft(course, students, values) {
   if (!course) throw Error('請先建立並選擇課程。');
   const members = course.memberUids.map(uid => students.find(s => s.id === uid)).filter(Boolean);

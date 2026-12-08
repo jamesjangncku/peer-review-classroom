@@ -1,6 +1,6 @@
 import { questionsFor, createQuestionEditor, validateQuestions, percentScore, resultRows, csvText } from './assessment-tools.js';
 import { createRosterGrid, validateRosterRows } from './roster-grid.js';
-import { rosterIds, assessmentDraft, reviewTargets, reviewProgress, weeklyPresenters, resultTargetsByType } from './course-model.js';
+import { rosterIds, assessmentDraft, reviewTargets, reviewProgress, weeklyPresenters, resultTargetsByType, drawCandidates, drawWithoutReplacement } from './course-model.js';
 import { loginEmail } from './login-identity.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, updatePassword } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
@@ -174,6 +174,7 @@ if(choices.some(a=>a.id===prev))sel.value=prev;
 $('#open-results').disabled=sel.disabled;
 renderCopyOptions();
 if ($('#assessment-manager').open) renderAssessmentManager();
+if ($('#draw-dialog').open) renderDrawCourses();
 const a=choices.find(a=>a.id===sel.value);$('#preview-assignment').disabled=!a;$('#download-results').disabled=!a||(!demo&&(rosterStatus!=='ready'||reviewsStatus!=='ready'));$('#update-presenters').disabled=!a||a.status==='draft';const course=courses.find(c=>c.id===selected);const progress=a&&course?reviewProgress(a,course,students,submissions):{rows:[],counted:[]};const current=progress.counted,expected=progress.rows.reduce((total,row)=>total+row.expected,0);const average=a?current.map(s=>percentScore(a,s)).filter(v=>v!==null):[];$('#stats').innerHTML=`<div class="stat-card">評量活動<div class="stat-value">${visible.length}</div></div><div class="stat-card">已收到評分<div class="stat-value">${current.length} / ${expected}</div></div><div class="stat-card">平均（百分制）<div class="stat-value">${average.length?(average.reduce((x,y)=>x+y,0)/average.length).toFixed(2):'—'}</div></div>`;
 const old=$('#result-question').value;$('#result-question').innerHTML='<option value="-1">所有評分項目</option>'+(a?questionsFor(a).map((q,i)=>q.scoreEnabled?`<option value="${i}">${esc(q.title)}</option>`:'').join(''):'');if([...$('#result-question').options].some(o=>o.value===old))$('#result-question').value=old;
 renderReviewProgress(a,progress.rows);
@@ -647,6 +648,71 @@ for(const [prefix,container] of [['weekly','#weekly-options'],['presenter','#pre
 
 $('#open-password-settings').onclick=()=>{cleanup();$('#change-password-form').reset();$('#password-error').textContent='';show('password-view');};
 $('#skip-password-change').onclick=async()=>{const b=$('#skip-password-change');b.disabled=true;try{await setDoc(doc(db,'users',user.uid),{mustChangePassword:false},{merge:true});profile.mustChangePassword=false;$('#change-password-form').reset();$('#password-error').textContent='';stopAssignments?.();stopSubs?.();managementStops.splice(0).forEach(f=>f());courseStops.splice(0).forEach(f=>f());enterApp();toast('已保留原密碼。');}catch(e){$('#password-error').textContent='暫時無法進入，請稍後重試。';}finally{b.disabled=false;}};
+
+function updateDrawCandidates() {
+  const mode=$('#draw-mode').value;
+  const course=courses.find(c=>c.id===$('#draw-course').value&&!c.archived);
+  const waiting=mode==='students'&&rosterStatus!=='ready';
+  const candidates=waiting?[]:drawCandidates(course,students,mode);
+  const count=$('#draw-count');
+  const unit=mode==='groups'?'組':'人';
+  $('#draw-count-label').textContent=mode==='groups'?'每次抽幾組':'每次抽幾人';
+  count.max=String(candidates.length);
+  count.disabled=!candidates.length;
+  $('#run-draw').disabled=count.disabled;
+  $('#draw-candidate-status').textContent=!course?'請選擇課程。'
+    :waiting?(rosterStatus==='failed'?'無法載入學生名冊。':'學生名冊載入中…')
+    :candidates.length?'可抽選 '+candidates.length+' '+unit+'。每次從全部候選重新抽取。'
+    :mode==='groups'?'這門課還沒有組別。':'這門課還沒有學生。';
+  return candidates;
+}
+
+function renderDrawCourses() {
+  const select=$('#draw-course');
+  const previous=select.value;
+  const liveCourses=courses.filter(course=>!course.archived);
+  selectOptions(select,liveCourses,course=>course.name,'選擇課程');
+  if(previous && select.value!==previous) clearDrawResults();
+  updateDrawCandidates();
+}
+
+function clearDrawResults() {
+  $('#draw-results').hidden=true;
+  $('#draw-winners').replaceChildren();
+}
+
+$('#open-draw').onclick=()=>{
+  $('#draw-form').reset();
+  clearDrawResults();
+  renderDrawCourses();
+  const selected=$('#teacher-course').value;
+  const liveCourses=courses.filter(course=>!course.archived);
+  $('#draw-course').value=liveCourses.some(course=>course.id===selected)?selected
+    :liveCourses.length===1?liveCourses[0].id:'';
+  updateDrawCandidates();
+  $('#draw-dialog').showModal();
+};
+$('#close-draw').onclick=()=>$('#draw-dialog').close();
+$('#draw-mode').onchange=$('#draw-course').onchange=()=>{
+  clearDrawResults();
+  const candidates=updateDrawCandidates();
+  const count=$('#draw-count');
+  if(candidates.length&&count.valueAsNumber>candidates.length) count.value=String(candidates.length);
+};
+$('#draw-form').onsubmit=event=>{
+  event.preventDefault();
+  const candidates=updateDrawCandidates();
+  if(!candidates.length||!event.currentTarget.reportValidity()) return;
+  const drawn=drawWithoutReplacement(candidates,$('#draw-count').valueAsNumber);
+  const unit=$('#draw-mode').value==='groups'?'組':'人';
+  $('#draw-result-title').textContent='抽籤結果（'+drawn.length+' '+unit+'）';
+  $('#draw-results').hidden=false;
+  $('#draw-winners').replaceChildren(...drawn.map(candidate=>{
+    const item=document.createElement('li');
+    item.textContent=candidate.label;
+    return item;
+  }));
+};
 
 $('#open-roster').onclick=()=>$('#roster-dialog').showModal();$('#close-roster').onclick=()=>$('#roster-dialog').close();
 
