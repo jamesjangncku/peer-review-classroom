@@ -7,7 +7,7 @@
 </head>
 <body>
   <div class="app-shell">
-    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">互</span><span>課堂評量<small>PEER REVIEW</small></span></a><div class="top-right"><span id="connection" class="connection"><i></i>準備中</span><button id="preview-switch" class="quiet hidden">切換預覽角色</button><button id="open-password-settings" class="quiet hidden" type="button">修改密碼</button><button id="logout" class="quiet hidden">登出</button></div></header>
+    <header class="topbar"><a class="brand" href="#"><span class="brand-mark" aria-hidden="true">互</span><span>課堂評量平台</span></a><div class="top-right"><span class="teacher-role">教師端</span><span id="connection" class="connection"><i></i>準備中</span><button id="preview-switch" class="quiet hidden">切換預覽角色</button><button id="open-password-settings" class="quiet hidden" type="button">修改密碼</button><button id="logout" class="quiet hidden">登出</button></div></header>
     <main>
       <section id="login-view" class="login-layout">
         <div class="intro"><span class="eyebrow">CLASSROOM · PEER REVIEW</span><h1>讓每一份<br><em>回饋都有價值。</em></h1><p>以清楚的標準互相觀摩，讓同學的觀點成為下一次進步的起點。</p><div class="intro-note"><span>01</span><span>同儕互評・即時統計・手機優先</span></div></div>
@@ -18,15 +18,37 @@
         <div class="page-heading"><div><div class="eyebrow">STUDENT WORKSPACE</div><h1>同儕互評</h1><p class="muted">仔細觀察，給出具體而友善的回饋。</p></div><span id="student-name" class="user-chip"></span></div><label>選擇課程<select id="student-course"></select></label><div id="student-content"></div>
       </section>
       <section id="teacher-view" class="hidden">
-        <div id="teacher-overview"><div class="page-heading"><div><div class="eyebrow">TEACHER DASHBOARD</div><h1>評量總覽</h1><p class="muted">即時掌握參與狀況與作品表現。</p></div></div><div class="teacher-shortcuts"><button id="new-assignment" class="primary" type="button">＋ 建立評量</button><button id="open-assessment-manager" class="primary" type="button">管理評量</button><button id="open-roster" type="button" class="primary">管理課程與名冊</button><button id="open-draw" type="button" class="primary">抽籤</button><button id="trash-count" type="button" class="quiet">垃圾桶</button></div>
+        <div id="teacher-overview">
+          <div class="page-heading"><h1>評量總覽</h1><span class="teacher-doodle doodle-notebook" aria-hidden="true"></span></div>
+          <div class="teacher-shortcuts">
+            <button id="new-assignment" class="primary" type="button">＋ 建立評量</button>
+            <button id="open-roster" type="button" class="quiet">管理課程與名冊</button>
+            <button id="open-assessment-manager" class="quiet" type="button">管理評量</button>
+            <button id="open-draw" type="button" class="primary draw-action">抽籤</button>
+            <button id="trash-count" type="button" class="quiet">垃圾桶</button>
+          </div>
         <dialog id="roster-dialog" class="preview-dialog"><div class="section-head"><h2>課程與名冊</h2><button id="close-roster" type="button" class="icon-button" aria-label="關閉課程名冊">×</button></div><form id="new-course-form" class="inline-form"><label>新課程名稱<input id="new-course-name" required maxlength="80" placeholder="例：116專題討論"></label><button class="primary">新增課程</button></form><form id="roster-form"><label>管理課程<select id="roster-course"></select></label><label>課程名稱<input id="course-name" required maxlength="80"></label><div class="action-row"><button id="archive-course" type="button" class="quiet">移除課程</button></div><details><summary>已移除的課程（可還原）</summary><label>選擇課程<select id="archived-course" aria-label="已移除課程"></select></label><button id="restore-course" type="button" class="quiet">還原課程</button></details><p id="roster-grid-help" class="muted">從 Excel 複製「學號、姓名」兩欄，點第一個學號格後貼上。也可複製第三欄「組別」。可包含標題列，也可逐格輸入；可使用表格上方的全選、整批編輯及刪除選取列功能；儲存後生效。 <small>名冊版本 20261204-2</small></p><div class="roster-grid-wrap"><table class="roster-grid" aria-label="課程名冊編輯網格" aria-describedby="roster-grid-help"><thead><tr><th scope="col">列</th><th scope="col">學號</th><th scope="col">姓名</th><th scope="col">組別（選填）</th></tr></thead><tbody id="roster-grid-body"></tbody></table></div><button id="add-roster-rows" type="button" class="quiet">＋ 增加10列</button><p class="muted">同一學號可加入多門課，不必重新建立帳號或設定密碼。移除學號後即退出本課程；已發布評量保留原受評名單。組別只屬於本課程；空白表示未分組。新增或修改組別只影響之後建立的評量。新學生帳號需先由管理者建立。</p><p id="roster-error" class="error" role="alert"></p><button class="primary">儲存課程與名冊</button><span id="roster-count" class="muted"></span></form><details><summary>查看名冊</summary><div class="table-wrap"><table><thead><tr><th>學號</th><th>姓名</th></tr></thead><tbody id="roster-table"></tbody></table></div></details></dialog>
         
-        <div class="teacher-filters"><label>查看課程<select id="teacher-course"></select></label><label>選擇評量<select id="assignment-select"></select></label></div><div class="action-row"><button id="update-presenters" class="primary">選取報告者</button><button type="button" id="preview-assignment" class="quiet">學生畫面預覽</button><button id="open-results" type="button" class="primary">評分結果圖表</button></div><div class="stats-grid" id="stats"></div><section class="card review-progress-card" aria-labelledby="review-progress-title">
-  <div class="section-head review-progress-header">
-    <div><h2 id="review-progress-title">評分進度</h2><p id="review-progress-summary" class="muted" role="status"></p></div>
-  </div>
-  <div id="review-progress-content"></div>
-</section></div><section id="results-page" class="hidden"><div class="page-heading"><div><h1>評分結果圖表</h1></div><button id="back-results" class="quiet" type="button">返回評量總覽</button></div><section class="card results-controls" aria-labelledby="result-chart-title">
+        <div class="teacher-filters"><label>課程<select id="teacher-course"></select></label><label>選擇評量<select id="assignment-select"></select></label></div>
+        <div class="action-row">
+          <button id="update-presenters" type="button" class="quiet">選取報告者</button>
+          <button id="preview-assignment" type="button" class="quiet">學生畫面預覽</button>
+          <button id="open-results" type="button" class="quiet">評分結果圖表</button>
+        </div>
+        <div class="stats-grid" id="stats"></div>
+        <div class="teacher-dashboard-grid">
+          <section class="card review-progress-card" aria-labelledby="review-progress-title">
+            <h2 id="review-progress-title">評分進度</h2>
+            <p id="review-progress-summary" class="muted" role="status"></p>
+            <div id="review-progress-content"></div>
+          </section>
+          <section class="card teacher-draw-card" aria-labelledby="draw-card-title">
+            <div class="section-head"><h2 id="draw-card-title">抽籤</h2><span class="teacher-doodle doodle-ticket" aria-hidden="true"></span></div>
+            <p id="draw-card-name" class="teacher-draw-name">等待抽籤</p>
+            <button id="open-draw-card" type="button" class="primary draw-action">開始抽籤</button>
+          </section>
+        </div>
+        </div><section id="results-page" class="hidden"><div class="page-heading"><div><h1>評分結果圖表</h1></div><button id="back-results" class="quiet" type="button">返回評量總覽</button></div><section class="card results-controls" aria-labelledby="result-chart-title">
 <div class="result-filters"><label>結果範圍<select id="result-scope"><option value="groups">分組</option><option value="students">個人</option></select></label><label>評分項目<select id="result-question"><option value="-1">所有評分項目</option></select></label><label>排序方式<select id="result-sort"><option value="roster">報告者順序</option><option value="rank">依排名</option></select></label><button id="download-results" class="primary" type="button" disabled>下載結果 CSV</button></div>
 <div class="section-head result-chart-heading">
 <h2 id="result-chart-title">分組得分與排名</h2>
@@ -36,7 +58,7 @@
 </section></section>
       </section>
       <div id="toast" class="toast" role="status"></div>
-    <dialog id="draw-dialog" aria-labelledby="draw-title">
+<dialog id="draw-dialog" class="teacher-draw-dialog" aria-labelledby="draw-title">
   <form id="draw-form">
     <div class="section-head"><h2 id="draw-title">抽籤</h2><button id="close-draw" type="button" class="quiet">關閉</button></div>
     <label>課程<select id="draw-course" required autofocus></select></label>
