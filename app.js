@@ -28,7 +28,6 @@ function formAssessment(){return assessmentDraft(courses.find(c=>c.id===$('#a-co
 const reviewDrafts = new Map();
 const pendingReviews = new Set();
 let rosterStatus = 'loading';
-let latestDraw;
 let reviewsStatus = 'loading';
 let editingAssessment = null;
 let savingAssessment = false;
@@ -119,7 +118,7 @@ function setError(s){$('#login-error').textContent=s}
 function authError(code){return ({'auth/invalid-credential':'帳號或密碼錯誤。','auth/invalid-email':'電子郵件格式不正確。','auth/too-many-requests':'登入嘗試過多，請稍後再試。'})[code]||'登入失敗，請檢查帳號密碼與 Firebase Authentication 設定。'}
 async function onUser(u){cleanup();user=u;if(!u){profile=null;show('login-view');return}try{const s=await getDoc(doc(db,'users',u.uid));if(!s.exists())throw Error('此帳號尚未完成課堂身分設定，請聯絡教師。');profile=s.data();enterApp();}catch(e){await signOut(auth);show('login-view');setError(e.message)}}
 function enterApp(){show(profile.role==='teacher'?'teacher-view':'student-view');$('#student-name').textContent=profile.name||'學生';$('#connection').classList.add('online');$('#connection').innerHTML='<i></i>'+(demo?'預覽模式':'已連線');$('#preview-switch').classList.toggle('hidden',!demo);$('#preview-switch').textContent=profile.role==='teacher'?'切換學生預覽':'切換教師預覽';listenData()}
-function cleanup(){document.querySelectorAll('dialog[open]').forEach(d=>d.close());managementStops.splice(0).forEach(f=>f());courseStops.splice(0).forEach(f=>f());courses=[];students=[];rosterStatus='loading';reviewsStatus='loading';pendingAssessmentSelection=null;latestDraw=undefined;reviewDrafts.clear();pendingReviews.clear();selectedTargetsByAssignment.clear();assignmentRows=[];submissions=[];stopAssignments?.();stopSubs?.();stopProfile?.();stopAssignments=stopSubs=stopProfile=null}
+function cleanup(){document.querySelectorAll('dialog[open]').forEach(d=>d.close());managementStops.splice(0).forEach(f=>f());courseStops.splice(0).forEach(f=>f());courses=[];students=[];rosterStatus='loading';reviewsStatus='loading';pendingAssessmentSelection=null;reviewDrafts.clear();pendingReviews.clear();selectedTargetsByAssignment.clear();assignmentRows=[];submissions=[];stopAssignments?.();stopSubs?.();stopProfile?.();stopAssignments=stopSubs=stopProfile=null}
 function listenData(){
  if(demo){assignmentRows=loadDemo().assignments;submissions=loadDemo().submissions;renderTeacher();renderStudent();return;}
  const teacher=profile.role==='teacher';
@@ -166,7 +165,6 @@ if(applyPending) {
   pendingAssessmentSelection=null;
 }
 const selected=courseSelect.value;
-renderDrawCard();
 const visible=assignmentRows.filter(a=>!a.deleted&&courseIds.has(a.courseId)&&(!selected||a.courseId===selected));
 renderTrash();
 const choices=selected?visible:[];
@@ -796,13 +794,7 @@ async function revealDrawResults(spin,candidates,drawn) {
   }
 }
 
-function renderDrawCard() {
-  const courseId=$('#teacher-course').value;
-  $('#draw-card-name').textContent=latestDraw&&(!courseId||latestDraw.courseId===courseId)
-    ?latestDraw.name:'等待抽籤';
-}
-
-$('#open-draw-card').onclick=$('#open-draw').onclick=()=>{
+$('#open-draw').onclick=()=>{
   $('#draw-form').reset();
   clearDrawResults();
   renderDrawCourses();
@@ -839,7 +831,6 @@ $('#draw-form').onsubmit=async event=>{
   const candidates=updateDrawCandidates();
   if(!candidates.length||!event.currentTarget.reportValidity()) return;
   const drawn=drawWithoutReplacement(candidates,$('#draw-count').valueAsNumber);
-  const courseId=$('#draw-course').value;
   const unit=$('#draw-mode').value==='groups'?'組':'人';
   if($('#draw-sound').checked&&typeof window.AudioContext==='function') {
     try {
@@ -858,10 +849,6 @@ $('#draw-form').onsubmit=async event=>{
   $('#draw-results').hidden=false;
   try {
     await revealDrawResults(spin,candidates,drawn);
-    if(drawSpin===spin&&$('#draw-dialog').open&&$('#draw-winners').children.length===drawn.length) {
-      latestDraw={courseId,name:drawn.at(-1).label};
-      renderDrawCard();
-    }
   } finally {
     if(drawSpin===spin) {
       drawSpin=undefined;

@@ -21,11 +21,11 @@
         <div id="teacher-overview">
           <div class="page-heading"><h1>評量總覽</h1><span class="teacher-doodle doodle-notebook" aria-hidden="true"></span></div>
           <div class="teacher-shortcuts">
-            <button id="new-assignment" class="primary" type="button">＋ 建立評量</button>
-            <button id="open-roster" type="button" class="quiet">管理課程與名冊</button>
-            <button id="open-assessment-manager" class="quiet" type="button">管理評量</button>
-            <button id="open-draw" type="button" class="primary draw-action">抽籤</button>
-            <button id="trash-count" type="button" class="quiet">垃圾桶</button>
+            <button id="new-assignment" class="quiet" type="button" aria-haspopup="dialog" aria-controls="assignment-dialog">＋ 建立評量</button>
+            <button id="open-roster" type="button" class="quiet" aria-haspopup="dialog" aria-controls="roster-dialog">管理課程與名冊</button>
+            <button id="open-assessment-manager" class="quiet" type="button" aria-haspopup="dialog" aria-controls="assessment-manager">管理評量</button>
+            <button id="open-draw" type="button" class="quiet" aria-haspopup="dialog" aria-controls="draw-dialog">抽籤</button>
+            <button id="trash-count" type="button" class="quiet" aria-haspopup="dialog" aria-controls="trash-dialog">垃圾桶</button>
           </div>
         <dialog id="roster-dialog" class="preview-dialog"><div class="section-head"><h2>課程與名冊</h2><button id="close-roster" type="button" class="icon-button" aria-label="關閉課程名冊">×</button></div><form id="new-course-form" class="inline-form"><label>新課程名稱<input id="new-course-name" required maxlength="80" placeholder="例：116專題討論"></label><button class="primary">新增課程</button></form><form id="roster-form"><label>管理課程<select id="roster-course"></select></label><label>課程名稱<input id="course-name" required maxlength="80"></label><div class="action-row"><button id="archive-course" type="button" class="quiet">移除課程</button></div><details><summary>已移除的課程（可還原）</summary><label>選擇課程<select id="archived-course" aria-label="已移除課程"></select></label><button id="restore-course" type="button" class="quiet">還原課程</button></details><p id="roster-grid-help" class="muted">從 Excel 複製「學號、姓名」兩欄，點第一個學號格後貼上。也可複製第三欄「組別」。可包含標題列，也可逐格輸入；可使用表格上方的全選、整批編輯及刪除選取列功能；儲存後生效。 <small>名冊版本 20261204-2</small></p><div class="roster-grid-wrap"><table class="roster-grid" aria-label="課程名冊編輯網格" aria-describedby="roster-grid-help"><thead><tr><th scope="col">列</th><th scope="col">學號</th><th scope="col">姓名</th><th scope="col">組別（選填）</th></tr></thead><tbody id="roster-grid-body"></tbody></table></div><button id="add-roster-rows" type="button" class="quiet">＋ 增加10列</button><p class="muted">同一學號可加入多門課，不必重新建立帳號或設定密碼。移除學號後即退出本課程；已發布評量保留原受評名單。組別只屬於本課程；空白表示未分組。新增或修改組別只影響之後建立的評量。新學生帳號需先由管理者建立。</p><p id="roster-error" class="error" role="alert"></p><button class="primary">儲存課程與名冊</button><span id="roster-count" class="muted"></span></form><details><summary>查看名冊</summary><div class="table-wrap"><table><thead><tr><th>學號</th><th>姓名</th></tr></thead><tbody id="roster-table"></tbody></table></div></details></dialog>
         
@@ -36,18 +36,11 @@
           <button id="open-results" type="button" class="quiet">評分結果圖表</button>
         </div>
         <div class="stats-grid" id="stats"></div>
-        <div class="teacher-dashboard-grid">
-          <section class="card review-progress-card" aria-labelledby="review-progress-title">
-            <h2 id="review-progress-title">評分進度</h2>
-            <p id="review-progress-summary" class="muted" role="status"></p>
-            <div id="review-progress-content"></div>
-          </section>
-          <section class="card teacher-draw-card" aria-labelledby="draw-card-title">
-            <div class="section-head"><h2 id="draw-card-title">抽籤</h2><span class="teacher-doodle doodle-ticket" aria-hidden="true"></span></div>
-            <p id="draw-card-name" class="teacher-draw-name">等待抽籤</p>
-            <button id="open-draw-card" type="button" class="primary draw-action">開始抽籤</button>
-          </section>
-        </div>
+        <section class="card review-progress-card" aria-labelledby="review-progress-title">
+          <h2 id="review-progress-title">評分進度</h2>
+          <p id="review-progress-summary" class="muted" role="status"></p>
+          <div id="review-progress-content"></div>
+        </section>
         </div><section id="results-page" class="hidden"><div class="page-heading"><div><h1>評分結果圖表</h1></div><button id="back-results" class="quiet" type="button">返回評量總覽</button></div><section class="card results-controls" aria-labelledby="result-chart-title">
 <div class="result-filters"><label>結果範圍<select id="result-scope"><option value="groups">分組</option><option value="students">個人</option></select></label><label>評分項目<select id="result-question"><option value="-1">所有評分項目</option></select></label><label>排序方式<select id="result-sort"><option value="roster">報告者順序</option><option value="rank">依排名</option></select></label><button id="download-results" class="primary" type="button" disabled>下載結果 CSV</button></div>
 <div class="section-head result-chart-heading">
@@ -60,12 +53,12 @@
       <div id="toast" class="toast" role="status"></div>
 <dialog id="draw-dialog" class="teacher-draw-dialog" aria-labelledby="draw-title">
   <form id="draw-form">
-    <div class="section-head"><h2 id="draw-title">抽籤</h2><button id="close-draw" type="button" class="quiet">關閉</button></div>
+    <div class="section-head"><div class="draw-dialog-title"><h2 id="draw-title">抽籤</h2><span class="teacher-doodle doodle-ticket" aria-hidden="true"></span></div><button id="close-draw" type="button" class="quiet">關閉</button></div>
     <label>課程<select id="draw-course" required autofocus></select></label>
     <label>抽籤對象<select id="draw-mode"><option value="students">學生</option><option value="groups">組別</option></select></label>
     <label><span id="draw-count-label">每次抽幾人</span><input id="draw-count" type="number" min="1" step="1" value="1" required aria-describedby="draw-candidate-status"></label>
     <p id="draw-candidate-status" class="muted" role="status"></p>
-    <button id="run-draw" class="primary" type="submit" disabled>開始抽籤</button>
+    <button id="run-draw" class="primary draw-action" type="submit" disabled>開始抽籤</button>
   </form>
   <div class="draw-reel-stage">
     <div class="draw-reel-window" aria-hidden="true">

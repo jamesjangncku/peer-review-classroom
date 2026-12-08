@@ -147,6 +147,22 @@ th,td{padding:7px 9px}
   background:var(--teacher-plum);border-color:var(--teacher-plum)
 }
 .teacher-theme :is(#teacher-view,#draw-dialog) button.draw-action:not(:disabled):hover{background:#611952}
+.teacher-theme #teacher-view .teacher-shortcuts button.quiet:not(:disabled),
+.teacher-theme #teacher-view .teacher-shortcuts button.quiet:not(:disabled):hover{
+  background:var(--shortcut-background,#fff);
+  border-color:var(--shortcut-background,#929bb5);
+  color:var(--shortcut-foreground,var(--teacher-ink))
+}
+.teacher-shortcuts #open-draw{--shortcut-accent:var(--teacher-plum)}
+.teacher-shortcuts button:active,
+.teacher-theme:has(#assignment-dialog[open]) #new-assignment,
+.teacher-theme:has(#roster-dialog[open]) #open-roster,
+.teacher-theme:has(#assessment-manager[open]) #open-assessment-manager,
+.teacher-theme:has(#draw-dialog[open]) #open-draw,
+.teacher-theme:has(#trash-dialog[open]) #trash-count{
+  --shortcut-background:var(--shortcut-accent,var(--teacher-indigo));
+  --shortcut-foreground:#fff
+}
 .teacher-theme :is(button,select):focus-visible{outline:2px solid var(--teacher-indigo);outline-offset:2px}
 #teacher-overview .stats-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
 #teacher-overview .stat-card{
@@ -163,9 +179,8 @@ th,td{padding:7px 9px}
 #teacher-overview .stat-label{margin:0;color:inherit;font-size:.875rem;font-weight:650}
 #teacher-overview .stat-value{margin:0;font-size:clamp(1.25rem,1rem + 1vw,1.9rem);font-weight:800;line-height:1.3;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #teacher-overview .stat-card .doodle-plane{margin-inline-start:auto}
-.teacher-dashboard-grid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:12px;align-items:start}
-.teacher-dashboard-grid>.card{min-width:0;padding:12px 14px;border:1px solid var(--teacher-border);box-shadow:none;border-radius:10px}
-.teacher-dashboard-grid h2{margin:1px 0 6px;color:var(--teacher-ink)}
+#teacher-overview .review-progress-card{min-width:0;padding:12px 14px;border:1px solid var(--teacher-border);box-shadow:none;border-radius:10px}
+.review-progress-card h2{margin:1px 0 6px;color:var(--teacher-ink)}
 .review-progress-card #review-progress-summary:empty{display:none}
 .review-progress-card .muted{color:#424f70}
 .review-progress-table th{color:#293655;background:#eaebf5;border-bottom-color:#d9dcec;font-weight:700}
@@ -174,18 +189,12 @@ th,td{padding:7px 9px}
 .review-progress-table .review-count{display:inline-block;padding:2px 8px;border-radius:99px;background:#fbeae8;color:#7b2432;font-weight:700;white-space:nowrap}
 .review-progress-table :is(th,td){padding:6px 8px}
 .review-progress-table :is(th,td):nth-child(2){white-space:normal;overflow-wrap:anywhere}
-.teacher-draw-card .section-head{justify-content:flex-start;gap:2px}
-.teacher-draw-name,.teacher-theme #draw-dialog .draw-reel-window{
+.draw-dialog-title{display:flex;align-items:center;gap:4px}
+.teacher-theme #draw-dialog .draw-reel-window{
   background:#e8dbf8;border-color:#843176;color:#2e1745
 }
-.teacher-draw-name{
-  margin:0 0 8px;padding:8px 10px;border-radius:8px;
-  text-align:center;font-size:clamp(1.2rem,1rem + 1vw,1.65rem);font-weight:800;overflow-wrap:anywhere
-}
-.teacher-draw-card #open-draw-card{width:100%;min-height:40px}
 .teacher-theme #draw-dialog input[type=checkbox]{accent-color:var(--teacher-plum)}
 @media(max-width:760px){
-  .teacher-dashboard-grid{grid-template-columns:minmax(0,1fr)}
   #teacher-overview .stat-card .doodle-plane{display:none}
 }
 @media(max-width:600px){
