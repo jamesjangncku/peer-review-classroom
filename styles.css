@@ -117,12 +117,40 @@ th,td{padding:7px 9px}
 .classroom-banner{background:var(--classroom-gradient);border:1px solid #c1e1c1;border-radius:18px;padding:10px 14px;margin:12px 0}
 .classroom-banner h1{font-size:clamp(1.55rem,1.12rem + 1.6vw,2.35rem);margin:0;line-height:1.2;text-wrap:balance}
 .banner-heading,.student-banner{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.teacher-banner{container-type:inline-size}
+.banner-trail{
+  position:relative;flex:1;min-inline-size:0;block-size:5.5rem;
+  display:flex;align-items:center;justify-content:space-around;
+  --trail-curve-height:2.3rem;--trail-color:#437a685c
+}
+.banner-trail::before,.banner-trail::after{
+  content:"";position:absolute;inset-block-start:calc(50% - var(--trail-curve-height) / 2);
+  inline-size:50%;block-size:var(--trail-curve-height)
+}
+.banner-trail::before{
+  inset-inline-start:0;border-block-start:2px dashed var(--trail-color);border-radius:50% 50% 0 0
+}
+.banner-trail::after{
+  inset-inline-end:0;border-block-end:2px dashed var(--trail-color);border-radius:0 0 50% 50%
+}
+.banner-trail .teacher-doodle{z-index:1;--doodle-size:clamp(3.5rem,8cqi,6rem)}
+.banner-trail .doodle-notebook{translate:0 -12px}
+.banner-trail .doodle-ticket{translate:0 10px}
+@container (max-width:32rem){
+  .banner-trail{block-size:3rem;--trail-curve-height:1rem}
+  .banner-trail .teacher-doodle{--doodle-size:3rem}
+  .banner-trail :is(.doodle-notebook,.doodle-ticket){display:none}
+}
+@container (max-width:16rem){
+  .banner-trail{display:none}
+}
 .professor-portrait{height:auto;aspect-ratio:4 / 3;object-fit:cover;max-width:100%;border:2px solid #fff9e6;border-radius:12px;box-shadow:0 4px 12px #38533c25}
 .teacher-banner .professor-portrait{width:176px}
 .teacher-doodle{
   display:inline-block;flex:none;inline-size:var(--doodle-size,64px);aspect-ratio:1;
   background-image:url('./teacher-doodles.webp');background-repeat:no-repeat;background-size:300% 100%
 }
+.doodle-notebook{background-position:left center}
 .doodle-plane{background-position:center;--doodle-size:62px}
 .doodle-ticket{background-position:right center;--doodle-size:54px}
 #teacher-overview .teacher-shortcuts{gap:8px;margin:8px 0 0;padding:8px;border-radius:12px;background:#ffffffdc}
