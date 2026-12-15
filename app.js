@@ -629,9 +629,9 @@ function renderAssessmentManager(preferredId) {
   assessmentSelect.disabled=!assessments.length;
   const selected=assessments.find(a=>a.id===assessmentSelect.value);
   const locked=selected && selected.status!=='draft' && selected.questionsLocked!==false;
-  $('#manage-edit').disabled=!selected||!!locked;
+  $('#manage-edit').disabled=!selected;
   $('#delete-assignment').disabled=!selected||deletingAssessment;
-  $('#manage-assessment-status').textContent=locked?'此評量的題目已鎖定。':'';
+  $('#manage-assessment-status').textContent=locked?'已收到評分，可修正題目文字。':'';
 }
 
 $('#open-assessment-manager').onclick=()=>{
@@ -648,9 +648,71 @@ $('#manage-course').onchange=()=>renderAssessmentManager();
 $('#manage-assessment').onchange=()=>renderAssessmentManager();
 $('#manage-edit').onclick=()=>{
   const selected=managedAssessments().find(a=>a.id===$('#manage-assessment').value);
-  if (!selected || (selected.status!=='draft' && selected.questionsLocked!==false)) return;
+  if (!selected) return;
+  if(selected.status!=='draft' && selected.questionsLocked!==false) {
+    openQuestionTextEditor(selected);
+    return;
+  }
   $('#assessment-manager').close();
   openAssessment(selected,true);
+};
+let questionTextAssessment;
+function openQuestionTextEditor(assessment) {
+  questionTextAssessment=assessment;
+  const fields=$('#question-text-fields');
+  fields.replaceChildren(...questionsFor(assessment).map((question,index)=>{
+    const label=document.createElement('label');
+    label.textContent='第 '+(index+1)+' 題';
+    const input=document.createElement('input');
+    input.name='question-'+index;
+    input.value=question.title;
+    input.required=true;
+    input.maxLength=200;
+    label.append(input);
+    return label;
+  }));
+  $('#question-text-error').textContent='';
+  $('#assessment-manager').close();
+  $('#question-text-dialog').showModal();
+}
+$('#close-question-text').onclick=()=>$('#question-text-dialog').close();
+$('#question-text-form').onsubmit=async event=>{
+  event.preventDefault();
+  const assessment=questionTextAssessment;
+  const error=$('#question-text-error');
+  const button=event.submitter;
+  const inputs=[...$('#question-text-fields').querySelectorAll('input')];
+  const titles=inputs.map(input=>input.value.trim());
+  error.textContent='';
+  const invalid=titles.findIndex(title=>!title);
+  if(invalid!==-1) {
+    error.textContent='題目文字不可空白。';
+    inputs[invalid].focus();
+    return;
+  }
+  button.disabled=true;
+  try {
+    const reference=doc(db,'assignments',assessment.id);
+    await runTransaction(db,async tx=>{
+      const snapshot=await tx.get(reference);
+      const current=snapshot.data();
+      if(!current||current.deleted||current.status==='draft'||
+        questionFingerprint(questionsFor(current))!==questionFingerprint(questionsFor(assessment))) {
+        throw Error('題目已變更，請重新開啟編輯。');
+      }
+      const changes={rubric:titles,updatedAt:serverTimestamp()};
+      if(Array.isArray(current.questionConfigs)) {
+        changes.questionConfigs=current.questionConfigs.map((question,index)=>({...question,title:titles[index]}));
+      }
+      tx.update(reference,changes);
+    });
+    $('#question-text-dialog').close();
+    toast('題目文字已更新。');
+  } catch(err) {
+    error.textContent=err.code==='permission-denied'?'儲存失敗，請重新整理後再試。':err.message;
+  } finally {
+    button.disabled=false;
+  }
 };
 function openStudentPreview(a){previewAssessment=a;const ids=a.evaluatorUids||[];$('#preview-student').innerHTML=ids.map(uid=>`<option value="${esc(uid)}">${esc(students.find(s=>s.id===uid)?.name||uid)}</option>`).join('');renderPreview();$('#student-preview-dialog').showModal();}
 function renderPreview(){const a=previewAssessment,uid=$('#preview-student').value;if(!a)return;const targets=reviewTargets(a,uid,students.find(s=>s.id===uid)?.name);const previewTargets=targets.length?targets:(!(a.currentTargets||a.targets).length?['報告者（預覽）']:[]);$('#preview-content').innerHTML=previewTargets.map(t=>reviewCard(a,t,null).replace('submit-review','preview-review').replace('送出評分 →','試填完成（不送出）')).join('')||'<p class="empty">此學生是報告者／組員，本次無需評分。</p>';wireRatings($('#preview-content'));$('#preview-content').querySelectorAll('.preview-review').forEach(b=>b.onclick=()=>{$('#preview-message').textContent='預覽試填完成，不會送出或產生成績。';});$('#preview-message').textContent='';}

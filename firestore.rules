@@ -48,6 +48,29 @@ service cloud.firestore {
         && request.resource.data.groupByUid is map && request.resource.data.targetMembers is map
         && validQuestions(request.resource.data);
     }
+    function validLockedQuestionText() {
+      let newRubric=request.resource.data.rubric;
+      let oldRubric=resource.data.rubric;
+      let hasConfigs=resource.data.get('questionConfigs',null) is list;
+      let oldQuestions=resource.data.get('questionConfigs',[]);
+      let newQuestions=request.resource.data.get('questionConfigs',[]);
+      return newRubric is list && oldRubric is list
+        && newRubric.size()==oldRubric.size() && newRubric.size()>0 && newRubric.size()<=12
+        && (!hasConfigs || (oldQuestions.size()==oldRubric.size() && newQuestions is list && newQuestions.size()==oldQuestions.size()))
+        && (hasConfigs || request.resource.data.get('questionConfigs',null)==resource.data.get('questionConfigs',null))
+        && (newRubric.size() <= 0 || (newRubric[0] is string && newRubric[0].size() > 0 && newRubric[0].size() <= 200 && (!hasConfigs || (newQuestions[0].diff(oldQuestions[0]).affectedKeys().hasOnly(['title']) && newQuestions[0].title == newRubric[0]))))
+        && (newRubric.size() <= 1 || (newRubric[1] is string && newRubric[1].size() > 0 && newRubric[1].size() <= 200 && (!hasConfigs || (newQuestions[1].diff(oldQuestions[1]).affectedKeys().hasOnly(['title']) && newQuestions[1].title == newRubric[1]))))
+        && (newRubric.size() <= 2 || (newRubric[2] is string && newRubric[2].size() > 0 && newRubric[2].size() <= 200 && (!hasConfigs || (newQuestions[2].diff(oldQuestions[2]).affectedKeys().hasOnly(['title']) && newQuestions[2].title == newRubric[2]))))
+        && (newRubric.size() <= 3 || (newRubric[3] is string && newRubric[3].size() > 0 && newRubric[3].size() <= 200 && (!hasConfigs || (newQuestions[3].diff(oldQuestions[3]).affectedKeys().hasOnly(['title']) && newQuestions[3].title == newRubric[3]))))
+        && (newRubric.size() <= 4 || (newRubric[4] is string && newRubric[4].size() > 0 && newRubric[4].size() <= 200 && (!hasConfigs || (newQuestions[4].diff(oldQuestions[4]).affectedKeys().hasOnly(['title']) && newQuestions[4].title == newRubric[4]))))
+        && (newRubric.size() <= 5 || (newRubric[5] is string && newRubric[5].size() > 0 && newRubric[5].size() <= 200 && (!hasConfigs || (newQuestions[5].diff(oldQuestions[5]).affectedKeys().hasOnly(['title']) && newQuestions[5].title == newRubric[5]))))
+        && (newRubric.size() <= 6 || (newRubric[6] is string && newRubric[6].size() > 0 && newRubric[6].size() <= 200 && (!hasConfigs || (newQuestions[6].diff(oldQuestions[6]).affectedKeys().hasOnly(['title']) && newQuestions[6].title == newRubric[6]))))
+        && (newRubric.size() <= 7 || (newRubric[7] is string && newRubric[7].size() > 0 && newRubric[7].size() <= 200 && (!hasConfigs || (newQuestions[7].diff(oldQuestions[7]).affectedKeys().hasOnly(['title']) && newQuestions[7].title == newRubric[7]))))
+        && (newRubric.size() <= 8 || (newRubric[8] is string && newRubric[8].size() > 0 && newRubric[8].size() <= 200 && (!hasConfigs || (newQuestions[8].diff(oldQuestions[8]).affectedKeys().hasOnly(['title']) && newQuestions[8].title == newRubric[8]))))
+        && (newRubric.size() <= 9 || (newRubric[9] is string && newRubric[9].size() > 0 && newRubric[9].size() <= 200 && (!hasConfigs || (newQuestions[9].diff(oldQuestions[9]).affectedKeys().hasOnly(['title']) && newQuestions[9].title == newRubric[9]))))
+        && (newRubric.size() <= 10 || (newRubric[10] is string && newRubric[10].size() > 0 && newRubric[10].size() <= 200 && (!hasConfigs || (newQuestions[10].diff(oldQuestions[10]).affectedKeys().hasOnly(['title']) && newQuestions[10].title == newRubric[10]))))
+        && (newRubric.size() <= 11 || (newRubric[11] is string && newRubric[11].size() > 0 && newRubric[11].size() <= 200 && (!hasConfigs || (newQuestions[11].diff(oldQuestions[11]).affectedKeys().hasOnly(['title']) && newQuestions[11].title == newRubric[11]))));
+    }
     match /assignments/{id} {
       allow read: if teacher() || (student() && member(resource.data.courseId) && resource.data.active == true);
       allow create: if teacher() && validAssessment()
@@ -62,6 +85,10 @@ service cloud.firestore {
           && ((request.resource.data.status == 'draft' && request.resource.data.active == false)
             || (request.resource.data.status == 'published' && request.resource.data.active == true
               && request.resource.data.publishedAt == request.time)))
+        || (resource.data.get('deleted',false) == false && resource.data.get('status','published') == 'published'
+          && resource.data.get('questionsLocked',true) != false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rubric','questionConfigs','updatedAt'])
+          && request.resource.data.updatedAt == request.time && validLockedQuestionText())
         || (resource.data.get('deleted',false) == false && resource.data.get('status','published') == 'published'
           && resource.data.get('questionsLocked',true) == false && validQuestions(request.resource.data)
           && request.resource.data.rubric is list && request.resource.data.rubric.size() > 0 && request.resource.data.rubric.size() <= 12
@@ -156,6 +183,3 @@ service cloud.firestore {
     }
   }
 }
-
-
-
